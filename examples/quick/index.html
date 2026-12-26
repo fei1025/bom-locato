@@ -1,0 +1,47 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>PCBLink · 双面定位示例 · 模拟数据</title><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f5;color:#183834;font:15px/1.5 system-ui,sans-serif}
+main{max-width:1280px;margin:auto;padding:3vw}h1{font-size:22px;margin:0 0 20px}em{font-style:normal;color:#007459;margin-right:16px}
+section{display:grid;grid-template-columns:minmax(220px,28%) 1fr;gap:18px}
+aside,article{background:white;border:1px solid #d9e3de;border-radius:14px;padding:15px;min-width:0}
+nav{height:62vh;overflow:auto}button,input{font:inherit;border:0;border-radius:7px;padding:10px 14px;color:inherit;background:#ecf1ee;cursor:pointer}
+input{width:100%;margin-bottom:10px;cursor:text}.row{text-align:left;width:100%;background:white;overflow-wrap:anywhere}
+small{display:block;opacity:.8}.selected,button[aria-pressed=true]{background:#076552;color:white}
+header{display:flex;gap:6px;align-items:center;flex-wrap:wrap}output{margin-left:auto;font-weight:bold}
+svg{margin-top:14px;width:100%;background:#113f38;border-radius:10px}svg[hidden]{display:none}
+g{fill:#d1f1df;cursor:pointer;font-size:17px}circle{stroke:#70bfae;stroke-width:3}text{paint-order:stroke;stroke:#113f38;stroke-width:4}
+g.selected{fill:#ffd071;font-weight:700}g.selected circle{stroke:#ffc452;stroke-width:9;fill:#17332c}
+footer{margin-top:14px;color:#57746c;font-size:13px}
+@media(max-width:700px){section{display:flex;flex-direction:column-reverse}nav{height:32vh}h1{font-size:18px}}
+@media print{aside,input{display:none}section{display:block}svg{print-color-adjust:exact}g{fill:#333}text{stroke:white}g.selected{fill:#b34500}}
+</style><main><h1><em>PCBLink</em>双面定位示例 · 模拟数据</h1><section>
+<aside><input aria-label="查找位号或封装" placeholder="查找位号或封装"><nav><button class="row" data-id="0" data-layer="1"><b>R1</b><small>正面 · R0603</small></button><button class="row" data-id="1" data-layer="1"><b>R2</b><small>正面 · R0603</small></button><button class="row" data-id="2" data-layer="1"><b>U1</b><small>正面 · QFN-32</small></button><button class="row" data-id="3" data-layer="1"><b>LED1</b><small>正面 · LED0603</small></button><button class="row" data-id="4" data-layer="1"><b>USB1</b><small>正面 · USB-C</small></button><button class="row" data-id="5" data-layer="1"><b>C2</b><small>正面 · C0402</small></button><button class="row" data-id="6" data-layer="2"><b>R3</b><small>背面 · R0402</small></button><button class="row" data-id="7" data-layer="2"><b>C1</b><small>背面 · C0603</small></button></nav></aside>
+<article><header><button data-face="1">正面</button><button data-face="2">背面</button><output></output></header><svg data-side="1" viewBox="0 0 820 580" aria-label="正面">
+    <g data-id="0" tabindex="0" role="button" aria-label="定位 R1" transform="translate(50 63.19999999999999)"><circle r="9"/><text y="-15" text-anchor="middle">R1</text></g><g data-id="1" tabindex="0" role="button" aria-label="定位 R2" transform="translate(230 63.19999999999999)"><circle r="9"/><text y="-15" text-anchor="middle">R2</text></g><g data-id="2" tabindex="0" role="button" aria-label="定位 U1" transform="translate(410 286.4)"><circle r="9"/><text y="-15" text-anchor="middle">U1</text></g><g data-id="3" tabindex="0" role="button" aria-label="定位 LED1" transform="translate(770 63.19999999999999)"><circle r="9"/><text y="-15" text-anchor="middle">LED1</text></g><g data-id="4" tabindex="0" role="button" aria-label="定位 USB1" transform="translate(50 516.8)"><circle r="9"/><text y="-15" text-anchor="middle">USB1</text></g><g data-id="5" tabindex="0" role="button" aria-label="定位 C2" transform="translate(712.4000000000001 516.8)"><circle r="9"/><text y="-15" text-anchor="middle">C2</text></g>
+  </svg><svg data-side="2" viewBox="0 0 820 580" aria-label="背面">
+    <g data-id="6" tabindex="0" role="button" aria-label="定位 R3" transform="translate(662 416)"><circle r="9"/><text y="-15" text-anchor="middle">R3</text></g><g data-id="7" tabindex="0" role="button" aria-label="定位 C1" transform="translate(230 171.2)"><circle r="9"/><text y="-15" text-anchor="middle">C1</text></g>
+  </svg></article></section>
+<footer>位置验证 · 8 个元件 · 背面按水平镜像观察。仅显示中心点，未还原板框、封装和焊盘，不能作为装配依据。</footer></main>
+<script>
+const all=s=>Array.from(document.querySelectorAll(s)),rows=all('.row'),input=document.querySelector('input');
+function face(side){
+ all('svg').forEach(el=>el.toggleAttribute('hidden',el.dataset.side!==side));
+ all('[data-face]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.face===side)));
+ all('.selected').forEach(el=>el.classList.remove('selected'));
+ document.querySelector('output').textContent=side==='1'?'正面':'背面 · 镜像';
+}
+all('[data-face]').forEach(el=>el.onclick=()=>face(el.dataset.face));
+input.oninput=()=>rows.forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(input.value.trim().toLowerCase()));
+all('[data-id]').forEach(el=>{
+ el.onclick=()=>{
+   const row=rows[Number(el.dataset.id)];
+   face(row.dataset.layer);
+   if(row.hidden){input.value='';input.oninput()}
+   all('[data-id]').filter(n=>n.dataset.id===el.dataset.id).forEach(n=>n.classList.add('selected'));
+   document.querySelector('output').textContent=row.querySelector('b').textContent;
+   row.scrollIntoView({block:'nearest'});
+ };
+ if(el.tagName==='g')el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();el.onclick()}};
+});
+face('1');
+</script></html>

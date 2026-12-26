@@ -1,42 +1,70 @@
 #!/usr/bin/env node
-import {Command} from "commander";
-import {basename} from "node:path";
-import {spawn} from "node:child_process";
+import { Command } from "commander";
+import { basename } from "node:path";
+import { spawn } from "node:child_process";
 import Fastify from "fastify";
 import QRCode from "qrcode";
-import {addresses,startShare} from "./share.js";
-import {doctor,probe} from "./eda.js";
+import { addresses, startShare } from "./share.js";
+import { renderProbe } from "./preview.js";
+import { doctor, probe } from "./eda.js";
 
-const cli=new Command().name("pcblink").version("0.1.0").description("PCBLink · 交互式 BOM 共享");
-cli.command("doctor").description("检测本机网卡及 EDA 客户端").action(()=>{
-  console.table(addresses());
-  console.log(doctor());
-});
-cli.command("probe <index>").option("--board <name>").description("在工程副本中提取原始 BOM 和几何数据").action((index,opts)=>{
-  console.log(probe(index,opts.board));
-});
+const cli = new Command()
+  .name("pcblink")
+  .version("0.1.0")
+  .description("PCBLink · 交互式 BOM 共享");
+cli
+  .command("doctor")
+  .description("检测本机网卡及 EDA 客户端")
+  .action(() => {
+    console.table(addresses());
+    console.log(doctor());
+  });
+cli
+  .command("probe <index>")
+  .option("--board <name>")
+  .description("在工程副本中提取原始 BOM 和几何数据")
+  .action((index, opts) => {
+    const report = probe(index, opts.board);
+    console.log(report);
+    renderProbe(report.dir, report.board);
+    console.log("已生成 preview.html 位置验证图");
+  });
 
-cli.command("serve <html>").description("为可信 BOM 页面创建临时只读快照")
-  .option("--lan","通过局域网共享")
-  .option("--ip <address>","选择 doctor 列出的网卡")
-  .option("--port <number>","指定端口，默认自动分配")
-  .option("--asset <files...>","额外公开的资源，路径相对于页面")
-  .option("--open","在本机浏览器打开分享卡片")
-  .action(async (input,opts)=>{
-    if(opts.port!==undefined){
-      opts.port=Number(opts.port);
-      if(!Number.isInteger(opts.port)||opts.port<1||opts.port>65535) throw Error("端口应为 1～65535");
+cli
+  .command("serve <html>")
+  .description("为可信 BOM 页面创建临时只读快照")
+  .option("--lan", "通过局域网共享")
+  .option("--ip <address>", "选择 doctor 列出的网卡")
+  .option("--port <number>", "指定端口，默认自动分配")
+  .option("--asset <files...>", "额外公开的资源，路径相对于页面")
+  .option("--open", "在本机浏览器打开分享卡片")
+  .action(async (input, opts) => {
+    if (opts.port !== undefined) {
+      opts.port = Number(opts.port);
+      if (!Number.isInteger(opts.port) || opts.port < 1 || opts.port > 65535)
+        throw Error("端口应为 1～65535");
     }
-    const share=await startShare(input,opts);
-    const info=Fastify({forceCloseConnections:true});
-    try{
-      console.log("共享快照文件数",share.count);
-      for(const w of share.warnings) console.warn(w);
-      console.log(opts.lan?"局域网链接":"本机链接",share.url);
-      if(opts.lan) console.log(await QRCode.toString(share.url,{type:"terminal",small:true}));
-      const qr=await QRCode.toString(share.url,{type:"svg",margin:3,color:{dark:"#10342F"}});
-      const safe=(s:string)=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
-      const page=`<!doctype html><html lang="zh-CN"><meta charset="UTF-8">
+    const share = await startShare(input, opts);
+    const info = Fastify({ forceCloseConnections: true });
+    try {
+      console.log("共享快照文件数", share.count);
+      for (const w of share.warnings) console.warn(w);
+      console.log(opts.lan ? "局域网链接" : "本机链接", share.url);
+      if (opts.lan)
+        console.log(
+          await QRCode.toString(share.url, { type: "terminal", small: true }),
+        );
+      const qr = await QRCode.toString(share.url, {
+        type: "svg",
+        margin: 3,
+        color: { dark: "#10342F" },
+      });
+      const safe = (s: string) =>
+        s
+          .replaceAll("&", "&amp;")
+          .replaceAll("<", "&lt;")
+          .replaceAll(">", "&gt;");
+      const page = `<!doctype html><html lang="zh-CN"><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>PCBLink · 共享面板</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#edf3f0;color:#10342f;font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif;display:grid;min-height:100vh;place-items:center}
@@ -48,24 +76,49 @@ a,button{font:inherit;font-weight:600;display:inline-block;text-decoration:none;
 code{overflow-wrap:anywhere;display:block;padding:13px;background:#f4f8f6;border-radius:8px;user-select:all}
 footer{font-size:13px;margin-top:16px}aside{color:#88540b;overflow-wrap:anywhere}
 @media(max-width:620px){section{flex-direction:column;align-items:start}svg{align-self:center}}
-</style><main><header>PCBLink<span id="status">● ${opts.lan?"局域网共享中":"仅本机预览"}</span></header>
-<section><article><h1>${opts.lan?"扫码打开交互式 BOM":"打开交互式 BOM"}</h1><p>${safe(basename(input))}</p>
-<a href="${share.url}" target="_blank" rel="noreferrer">打开页面 ↗</a><button onclick="navigator.clipboard.writeText(document.querySelector('code').textContent).then(()=>this.textContent='已复制',()=>this.textContent='请手动复制')">复制链接</button></article>${opts.lan?qr:""}</section>
+</style><main><header>PCBLink<span id="status">● ${opts.lan ? "局域网共享中" : "仅本机预览"}</span></header>
+<section><article><h1>${opts.lan ? "扫码打开交互式 BOM" : "打开交互式 BOM"}</h1><p>${safe(basename(input))}</p>
+<a href="${share.url}" target="_blank" rel="noreferrer">打开页面 ↗</a><button onclick="navigator.clipboard.writeText(document.querySelector('code').textContent).then(()=>this.textContent='已复制',()=>this.textContent='请手动复制')">复制链接</button></article>${opts.lan ? qr : ""}</section>
 <code>${share.url}</code><aside>${share.warnings.map(safe).join("<br>")}</aside>
-<footer>${opts.lan?"请连接同一局域网。获得链接的人可查看和保存此页面。":"仅此电脑可以访问。"}<br>保持命令窗口运行，按 Ctrl+C 停止服务。页面中的勾选状态不会跨设备同步。</footer></main>
+<footer>${opts.lan ? "请连接同一局域网。获得链接的人可查看和保存此页面。" : "仅此电脑可以访问。"}<br>保持命令窗口运行，按 Ctrl+C 停止服务。页面中的勾选状态不会跨设备同步。</footer></main>
 <script>setInterval(()=>fetch('/status',{cache:'no-store'}).catch(()=>document.querySelector('#status').textContent='服务已断开'),3000)</script></html>`;
-      info.get("/",(_,res)=>res.header("Cache-Control","no-store").header("X-Frame-Options","DENY").type("text/html; charset=utf-8").send(page));
-      info.get("/status",async()=>({active:true}));
-      const url=await info.listen({host:"127.0.0.1",port:0});
-      console.log("本机分享面板",url,"\n保持窗口运行，按 Ctrl+C 停止。");
-      if(opts.open) spawn(process.platform==="win32"?"explorer.exe":process.platform==="darwin"?"open":"xdg-open",[url],{windowsHide:true}).on("error",()=>console.warn("请手动打开面板地址"));
-      const stop=async()=>{await Promise.all([info.close(),share.close()]);console.log("共享已停止");};
-      process.once("SIGINT",stop);
-      process.once("SIGTERM",stop);
-    }catch(err){await Promise.all([info.close(),share.close()]);throw err}
+      info.get("/", (_, res) =>
+        res
+          .header("Cache-Control", "no-store")
+          .header("X-Frame-Options", "DENY")
+          .type("text/html; charset=utf-8")
+          .send(page),
+      );
+      info.get("/status", async () => ({ active: true }));
+      const url = await info.listen({ host: "127.0.0.1", port: 0 });
+      console.log("本机分享面板", url, "\n保持窗口运行，按 Ctrl+C 停止。");
+      if (opts.open)
+        spawn(
+          process.platform === "win32"
+            ? "explorer.exe"
+            : process.platform === "darwin"
+              ? "open"
+              : "xdg-open",
+          [url],
+          { windowsHide: true },
+        ).on("error", () => console.warn("请手动打开面板地址"));
+      const stop = async () => {
+        await Promise.all([info.close(), share.close()]);
+        console.log("共享已停止");
+      };
+      process.once("SIGINT", stop);
+      process.once("SIGTERM", stop);
+    } catch (err) {
+      await Promise.all([info.close(), share.close()]);
+      throw err;
+    }
   });
 
-cli.parseAsync().catch(e=>{
-  console.error(e.code==="EADDRINUSE"?"端口被占用，请移除 --port 自动分配或更换端口":e.message);
-  process.exitCode=e.code==="EADDRINUSE"?5:1;
+cli.parseAsync().catch((e) => {
+  console.error(
+    e.code === "EADDRINUSE"
+      ? "端口被占用，请移除 --port 自动分配或更换端口"
+      : e.message,
+  );
+  process.exitCode = e.code === "EADDRINUSE" ? 5 : 1;
 });
