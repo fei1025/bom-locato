@@ -15,3 +15,4 @@ playwright-report/
 InteractiveBOM*.html
 *.pem
 *.key
+pcblink-probe-*/
