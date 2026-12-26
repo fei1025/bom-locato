@@ -16,3 +16,4 @@ InteractiveBOM*.html
 *.pem
 *.key
 pcblink-probe-*/
+output/

@@ -1,8 +1,31 @@
 # PCBLink
 
-用浏览器查看嘉立创 EDA 交互式 BOM。当前为 **0.1.0 · M0 验证版**。
+用浏览器查看嘉立创 EDA 交互式 BOM。当前为 **0.2.0 · M1 装配查看版**。
 
-## 在 Windows 上直接用
+## 从工程生成交互式网页
+
+1. 安装 Node.js 22.14 或更高版本，打开嘉立创 EDA 专业版桌面客户端。保留索引旁的 pcb、sch 等目录。
+2. 双击 **打开工程.cmd**，选择可信的 .eprj3 索引。多板工程在窗口里选板。也可以把索引直接拖到启动器上。首次启动缺少依赖时运行 npm ci。
+3. 命令行显示本次输出路径，浏览器打开独立的 **assembly.html**。打开工程默认不发布网络服务。
+4. 点击整行定位一组物料，点击位号只定位单件，点板上的封装反查左表。绿色位号代表正面，蓝色代表背面。方向按从实物背面观察的方式水平翻转。
+5. 用搜索框、封装和板面筛选。图层菜单可以开关铜层、过孔和焊盘、封装、丝印、位号与焊盘编号。按 / 搜索，0 适应画布，Esc 清除选择并复位。
+6. **保存离线版**会另存初始交互网页，包含本次物料和图形，不含原始工程目录。要分享，可把 assembly.html 拖到 **启动共享.cmd**，或用下方 serve 直接从工程发布。分享前确认 BOM、型号、板上标识等内容均允许公开。
+
+```powershell
+Set-Location E:\gpt\PCBLink
+npm.cmd ci
+npm.cmd run build
+node dist/cli.js boards "D:\MyBoard"
+node dist/cli.js open "D:\MyBoard\MyBoard.eprj3" --board PCB1
+node dist/cli.js open "D:\MyBoard" --board PCB1 --no-open
+node dist/cli.js serve "D:\MyBoard" --board PCB1 --lan --open
+# 重新从此前 probe 或 open 的输出目录生成页面，不必再次调用客户端
+node dist/cli.js render ".\pcblink-probe-xxxxxx" --board PCB1
+```
+
+板名重复时请指定 UUID。每次 open 在新目录生成工程副本和结果。render 会更新所选快照中的 assembly.html，旧版快照须手动确认板名正确。分层渲染复用了开源查看器的部分逻辑，详见[第三方说明](THIRD_PARTY_NOTICES.md)。验证范围见 [M1 实测报告](docs/M1验证.md)。
+
+## 在 Windows 上共享已有 HTML
 
 1. 双击 **启动共享.cmd**，选择可信的交互式 BOM HTML。也可以把文件拖到这个启动器上。没有自己的文件可选择 [双面模拟示例](examples/quick/index.html)。
 2. 保持命令窗口运行。本机浏览器会打开带二维码和链接的分享面板。手机连接同一局域网后扫码，电脑可复制链接打开。
@@ -52,7 +75,7 @@ node dist/cli.js probe "D:\MyBoard\MyBoard.eprj3" --board PCB1
 
 每次在当前目录新建 `pcblink-probe-随机串`，包含工程副本、EDA 导出的 `BOM.csv`（UTF-16LE，制表符分列）、`geometry.json`（原始 API 数据）和 `preview.html`（位置验证）。目录由本机保留，不要整体分享。可用 serve 单独分享预览文件。失败的导入也可能留下工程副本。
 
-预览可查位号和封装、切换正反面、点击列表或图中标记互相定位。它只表示中心点，未处理板框、焊盘形状、完整物料聚合和密集位置重叠，不能用来确认极性或指导生产。当前也没有公网部署、任务同步、正式打印导出和独立目录解析功能。
+旧版 probe 的 preview.html 仅供排查。该预览可查位号和封装、切换正反面、点击列表或图中标记互相定位。它只表示中心点，未处理板框、焊盘形状、完整物料聚合和密集位置重叠，不能用来确认极性或指导生产。当前也没有公网部署、任务同步、正式打印导出和独立目录解析功能。
 
 ## 开发与复测
 
