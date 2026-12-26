@@ -10,7 +10,7 @@ if (-not $Page) {
   if ($dialog.ShowDialog() -ne 'OK') { exit 0 }
   $Page = $dialog.FileName
 }
-if (-not (Test-Path -LiteralPath 'node_modules/fastify')) {
+if (-not (Test-Path -LiteralPath 'node_modules/@vue/compiler-sfc')) {
   npm.cmd ci
   if ($LASTEXITCODE) { exit $LASTEXITCODE }
 }

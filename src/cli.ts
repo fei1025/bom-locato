@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { Command } from "commander";
+import { readFileSync } from "node:fs";
+import { convert, generate, inputIndex } from "./assembly.js";
 import { basename } from "node:path";
 import { spawn } from "node:child_process";
 import Fastify from "fastify";
@@ -10,7 +12,7 @@ import { doctor, probe } from "./eda.js";
 
 const cli = new Command()
   .name("pcblink")
-  .version("0.1.0")
+  .version("0.2.0")
   .description("PCBLink · 交互式 BOM 共享");
 cli
   .command("doctor")
@@ -31,7 +33,54 @@ cli
   });
 
 cli
-  .command("serve <html>")
+  .command("boards <project>")
+  .description("列出工程中的 PCB 名称和 UUID")
+  .action((input) => {
+    const bytes = readFileSync(inputIndex(input));
+    let raw;
+    try {
+      raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      raw = new TextDecoder("gbk").decode(bytes);
+    }
+    const idx = JSON.parse(raw);
+    console.log(
+      JSON.stringify(
+        Object.values(idx.profile?.pcbs ?? {}).map((b: any) => ({
+          name: b.title,
+          uuid: b.uuid,
+        })),
+      ),
+    );
+  });
+cli
+  .command("render <dir>")
+  .requiredOption("--board <name>", "验证目录内的板名或 UUID")
+  .description("从已有 probe 输出生成独立装配网页")
+  .action(async (dir, opts) => {
+    await generate(dir, opts.board);
+  });
+cli
+  .command("open <project>")
+  .option("--board <name>", "板名或 UUID")
+  .option("--no-open", "只生成，不打开浏览器")
+  .description("读取工程并打开交互式装配网页")
+  .action(async (input, opts) => {
+    const path = await convert(input, opts.board);
+    if (opts.open)
+      spawn(
+        process.platform === "win32"
+          ? "explorer.exe"
+          : process.platform === "darwin"
+            ? "open"
+            : "xdg-open",
+        [path],
+        { windowsHide: true },
+      ).on("error", () => console.warn("请手动打开生成的 HTML"));
+  });
+cli
+  .command("serve <html-or-project>")
+  .option("--board <name>", "工程板名或 UUID")
   .description("为可信 BOM 页面创建临时只读快照")
   .option("--lan", "通过局域网共享")
   .option("--ip <address>", "选择 doctor 列出的网卡")
@@ -44,6 +93,7 @@ cli
       if (!Number.isInteger(opts.port) || opts.port < 1 || opts.port > 65535)
         throw Error("端口应为 1～65535");
     }
+    if (!/\.html?$/i.test(input)) input = await convert(input, opts.board);
     const share = await startShare(input, opts);
     const info = Fastify({ forceCloseConnections: true });
     try {

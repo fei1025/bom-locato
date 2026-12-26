@@ -1,6 +1,6 @@
 {
   "name": "pcblink",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,20 +10,24 @@
     "pcblink": "dist/cli.js"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/build.mjs",
     "start": "node dist/cli.js",
     "test": "npm run build && node --test tests/*.test.mjs",
     "verify": "node tests/browser.mjs"
   },
   "dependencies": {
     "commander": "^14.0.3",
+    "csv-parse": "^7.0.3",
     "fastify": "^5.12.10",
     "parse5": "^8.1.1",
-    "qrcode": "^1.5.4"
+    "qrcode": "^1.5.4",
+    "vue": "^3.5.48"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/qrcode": "^1.5.6",
+    "@vue/compiler-sfc": "^3.5.48",
+    "esbuild": "^0.28.2",
     "jsqr": "^1.4.0",
     "playwright": "^1.66.1",
     "pngjs": "^7.0.0",

@@ -93,7 +93,10 @@ export function probe(index: string, board?: string) {
       throw Error("未读到 PCB，检查工程文件和客户端");
     `);
     const selected = board
-      ? boards.find((b: any) => b.name === board || b.uuid === board)
+      ? (boards.find((b: any) => b.uuid === board) ??
+        (boards.filter((b: any) => b.name === board).length === 1
+          ? boards.find((b: any) => b.name === board)
+          : null))
       : boards.length === 1
         ? boards[0]
         : null;
@@ -123,11 +126,16 @@ export function probe(index: string, board?: string) {
     writeFileSync(join(dir, "BOM.csv"), Buffer.from(bytes));
     writeFileSync(
       join(dir, "geometry.json"),
-      JSON.stringify(geometry, null, 2),
+      JSON.stringify(
+        { boardId: selected.uuid, boardName: selected.name, ...geometry },
+        null,
+        2,
+      ),
     );
     return {
       dir,
       board: selected.name,
+      boardId: selected.uuid,
       components: data.components.length,
       pads: data.pads.length,
       bomBytes: bytes.length,
