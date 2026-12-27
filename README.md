@@ -1,6 +1,26 @@
 # PCBLink
 
-用浏览器查看嘉立创 EDA 交互式 BOM。当前为 **0.2.0 · M1 装配查看版**。
+用浏览器查看嘉立创 EDA 交互式 BOM。当前为 **0.3.0 · M2 本地验证版**。支持双向定位、离线分发、局域网共享和装配图导出。[中文演示视频](docs/PCBLink-M2.mp4) · [验收记录](docs/M2验证.md) · [开发计划](docs/开发计划.md)
+
+## 先试三个示例
+
+在项目根目录用 Node.js 22.14 或更高版本执行以下命令。首次安装依赖需要联网。
+
+```powershell
+npm.cmd ci
+npm.cmd run demo
+Start-Process .\site\index.html
+```
+
+示例构建读取仓库内的工程图形和配套的官方 CLI 导出数据，无需 EDA 客户端。可整目录复制 `site`，也可单独发送其中任意一块板的 HTML。三个工程都为装配演示自制，不能用于下单或生产。
+
+| 工程 | 试一试 |
+|---|---|
+| [电源模块板](examples/power-board/README.md) | 搜 R2 只定位电阻。C2 标记为 DNP 不贴装 |
+| [多封装混装板](examples/mixed-board/README.md) | 搜 10k 并选 R0603，结果为 R1 和 R2。搜 DEMO-MX32 定位 U1 |
+| [双面贴装板](examples/double-sided/README.md) | 点 10k 同时高亮两面，再点背面 U2 反查。对照两个不对称孔检查方向 |
+
+连接桌面客户端后，运行 `node dist/cli.js open examples/double-sided` 可从工程重新读取。局域网分享单板使用 `node dist/cli.js serve site/double-sided.html --lan --open`。
 
 ## 从工程生成交互式网页
 
@@ -24,6 +44,33 @@ node dist/cli.js render ".\pcblink-probe-xxxxxx" --board PCB1
 ```
 
 板名重复时请指定 UUID。每次 open 在新目录生成工程副本和结果。render 会更新所选快照中的 assembly.html，旧版快照须手动确认板名正确。分层渲染复用了开源查看器的部分逻辑，详见[第三方说明](THIRD_PARTY_NOTICES.md)。验证范围见 [M1 实测报告](docs/M1验证.md)。
+
+## 装配定位图
+
+点击右上角 **装配图**，选择正面、背面或双面。可高亮当前选中项、筛选结果，或取消高亮。网页按当前图层输出完整板框，忽略平移缩放。SVG 一次保存一面，双面 PDF 按正面、背面分页。手机顶部用打印机图标打开菜单。完整位号优先匹配，其余关键词在位号、型号、参数、厂商、料号和封装中搜索。
+
+```powershell
+# 双面矢量 PDF，突出同一物料的两个位号
+node dist/cli.js export site/double-sided.html --out output/装配.pdf --refs R1,R2
+# 同时输出 定位-top.svg 和 定位-bottom.svg
+node dist/cli.js export site/double-sided.html --out output/定位.svg --scale actual --side both
+# 背面单页
+node dist/cli.js export site/double-sided.html --out output/背面.pdf --paper A3 --side bottom --refs U2
+# 自己的工程需要已连接客户端
+node dist/cli.js export "D:\MyBoard" --board PCB1 --out output/装配.html
+```
+
+`export` 接受可信的工程目录、.eprj3 索引、已有 probe 目录或 PCBLink 装配 HTML。按输出扩展名决定格式，默认 A4、适应纸张、双面。已有文件需显式加 `--force` 覆盖。HTML 总是包含全部位号和板面。通用第三方 HTML 仅支持原样共享。
+
+- 按实际尺寸打印用 `--scale actual`，打印对话框选 **实际大小 / 100%**，核对 50 mm 校准尺。超出纸面会提示更换纸型或改用 `fit`。背面已水平镜像。
+- 网页离线 PDF 使用位图，目标 300 dpi，每页至多 1200 万像素。CLI 用本机 Chrome、Edge 或 Playwright Chromium 生成矢量 PDF。密集板请按物料分批高亮，放大复核丝印和 1 脚。
+- 仅明确的元件自定义属性 `DNP=Yes/True/1/DNP` 会标作不贴装。只排除出 BOM 的元件仍可定位。采购数量遵循官方导出，未自动推断装配变体。
+
+## 公网只读示例
+
+`npm run demo` 在 `site/` 中生成入口和三块板共四个静态 HTML。可将这四个文件放到 HTTPS 静态站点。仓库提供[手动发布工作流](.github/workflows/pages.yml)，使用前确认目标仓库允许公开示例、Pages 来源设为 GitHub Actions，再从 main 手动运行「发布 PCBLink 只读示例」。日常提交不会触发发布。公网访问尚待现场验收。
+
+只读页面支持搜索、选择和下载。此版本没有协作写入、登录、过期或撤回机制。不要把工程、probe 目录、个人 BOM 或本地分享面板直接发布到公网。网页交互、导出、客户端接入、共享和示例站由 PCBLink 实现，图形解析与渲染复用部分见[第三方说明](THIRD_PARTY_NOTICES.md)。
 
 ## 在 Windows 上共享已有 HTML
 
@@ -75,13 +122,14 @@ node dist/cli.js probe "D:\MyBoard\MyBoard.eprj3" --board PCB1
 
 每次在当前目录新建 `pcblink-probe-随机串`，包含工程副本、EDA 导出的 `BOM.csv`（UTF-16LE，制表符分列）、`geometry.json`（原始 API 数据）和 `preview.html`（位置验证）。目录由本机保留，不要整体分享。可用 serve 单独分享预览文件。失败的导入也可能留下工程副本。
 
-旧版 probe 的 preview.html 仅供排查。该预览可查位号和封装、切换正反面、点击列表或图中标记互相定位。它只表示中心点，未处理板框、焊盘形状、完整物料聚合和密集位置重叠，不能用来确认极性或指导生产。当前也没有公网部署、任务同步、正式打印导出和独立目录解析功能。
+旧版 probe 的 preview.html 仅供排查。该预览可查位号和封装、切换正反面、点击列表或图中标记互相定位。它只表示中心点，未处理板框、焊盘形状、完整物料聚合和密集位置重叠，不能用来确认极性或指导生产。正式定位和导出请使用 assembly.html。
 
 ## 开发与复测
 
 ```powershell
 npm.cmd test
 npm.cmd run verify
+npm.cmd run test:m2
 node tests/offline.mjs
 # 以下两项会短暂在局域网提供仓库内的模拟页面
 $env:PCBLINK_TEST_LAN='1'
@@ -89,6 +137,6 @@ npm.cmd test
 node tests/panel.mjs
 ```
 
-测试默认使用本机 Chrome，Edge 可设 `$env:PCBLINK_BROWSER='msedge'`。详情参见[首轮实测与技术决策](docs/decisions/001-import-viewer.md)、[开发计划](docs/开发计划.md)。示例为本项目编写的模拟点位，不计入最终三套真实工程。
+测试默认使用本机 Chrome，Edge 可设 `$env:PCBLINK_BROWSER='msedge'`。详情参见[首轮实测与技术决策](docs/decisions/001-import-viewer.md)、[开发计划](docs/开发计划.md)。`examples/quick` 是共享兼容性测试用模拟页，另有三组完整工程见上表。
 
 #嘉立创EDA AI生态热身赛
