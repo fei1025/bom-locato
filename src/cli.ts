@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { connect } from "./connect.js";
 import { exportBoard } from "./export.js";
 import { Command } from "commander";
 import { readFileSync } from "node:fs";
@@ -15,6 +16,17 @@ const cli = new Command()
   .name("pcblink")
   .version("0.3.0")
   .description("PCBLink · 交互式 BOM 共享");
+cli
+  .command("connect <project>")
+  .description("连接已打开的 EDA 工程，生成当前板的本机装配页（T08）")
+  .option("--session <id>", "指定现有 EDA 可见会话")
+  .option("--auto", "当前窗口缺少匹配的扩展时，通过 EDA 对话框执行一次")
+  .option("--dialog", "通过 EDA 对话框执行一次，无需扩展")
+  .option("--once", "处理一个菜单请求后退出")
+  .option("--no-open", "只生成，不打开浏览器")
+  .action(async (input, opts) => {
+    await connect(input, opts);
+  });
 cli
   .command("export <input>")
   .description("从工程、快照或装配页面导出 HTML、SVG 或 PDF")

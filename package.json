@@ -14,7 +14,9 @@
     "start": "node dist/cli.js",
     "test": "npm run build && node --test tests/*.test.mjs",
     "verify": "node tests/browser.mjs",
+    "extension": "node scripts/extension.mjs",
     "demo": "npm run build && node scripts/site.mjs",
+    "test:t08": "npm run build && npm run extension && node tests/t08-live.mjs",
     "test:m2": "npm run demo && node tests/m2.mjs"
   },
   "dependencies": {
@@ -30,6 +32,7 @@
     "@types/qrcode": "^1.5.6",
     "@vue/compiler-sfc": "^3.5.48",
     "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
     "jsqr": "^1.4.0",
     "playwright": "^1.66.1",
     "pngjs": "^7.0.0",

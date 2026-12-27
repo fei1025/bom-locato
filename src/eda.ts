@@ -13,12 +13,17 @@ function run(exe: string, args: string[]) {
   try {
     return execFileSync(exe, args, {
       encoding: "utf8",
+      stdio: "pipe",
       windowsHide: true,
       timeout: 95000,
       maxBuffer: 32 * 1024 * 1024,
     }).trim();
   } catch (e: any) {
-    throw Error(e.stdout || e.message);
+    let detail;
+    try {
+      detail = JSON.parse(e.stdout)?.error?.message;
+    } catch {}
+    throw Error(detail || e.stdout || e.code || "EDA 客户端调用失败");
   }
 }
 
@@ -34,7 +39,7 @@ export function detect() {
   throw Error("未找到 EDA 客户端，请检查 PATH 或 PCBLINK_EDA");
 }
 
-function rpc(exe: string, ...args: string[]) {
+export function rpc(exe: string, ...args: string[]) {
   const r = JSON.parse(run(exe, args));
   if (!r.ok) throw Error(JSON.stringify(r.error));
   return r.value;

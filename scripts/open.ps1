@@ -1,4 +1,4 @@
-param([string]$Project)
+param([string]$Project, [switch]$CurrentPCB)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 Add-Type -AssemblyName System.Windows.Forms
@@ -16,6 +16,10 @@ if (-not (Test-Path -LiteralPath 'node_modules/@vue/compiler-sfc')) {
 npm.cmd run build
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+if ($CurrentPCB) {
+  node dist/cli.js connect $Project --auto
+  exit $LASTEXITCODE
+}
 $raw = node dist/cli.js boards $Project
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 $parsed = ConvertFrom-Json -InputObject $raw

@@ -1,0 +1,33 @@
+{
+  "name": "pcblink-local",
+  "uuid": "56fca39c00a54d5bbbdca908d367a00e",
+  "displayName": "PCBLink 本机装配",
+  "description": "仅生成已保存的当前 PCB 装配页，需要 PCBLink 本机助手。不启动共享。",
+  "version": "0.4.2",
+  "publisher": "PCBLink",
+  "engines": {
+    "eda": "^4.1.128"
+  },
+  "license": "MIT",
+  "categories": "PCB",
+  "keywords": ["BOM"],
+  "images": {},
+  "activationEvents": {},
+  "entry": "./dist/index",
+  "dependentExtensions": {},
+  "headerMenus": {
+    "pcb": [
+      {
+        "id": "pcblinkMenu",
+        "title": "PCBLink",
+        "menuItems": [
+          {
+            "id": "pcblinkGenerate",
+            "title": "生成装配页（已保存的磁盘版）",
+            "registerFn": "generateLocal"
+          }
+        ]
+      }
+    ]
+  }
+}
