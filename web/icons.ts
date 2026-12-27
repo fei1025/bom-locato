@@ -1,5 +1,6 @@
 import { h } from "vue";
 const paths = {
+  print: "M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1",
   board: "M4 3h16v18H4z M8 7h5v5H8z M16 8h1 M8 16h1m3 0h1m3 0h1",
   expand: "M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5",
   download: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5",

@@ -856,3 +856,81 @@ button,
   color: #0a745a;
   padding: 6px 10px;
 }
+.exportBtn,
+.fileActions button {
+  border: 1px solid #d9e2e4;
+  height: 36px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+.exportBox {
+  width: min(330px, 94vw);
+  top: 44px;
+  right: 0;
+  padding: 18px;
+  max-height: 80dvh;
+  overflow: auto;
+}
+.exportBox h2 {
+  font-size: 16px;
+}
+.exportBox .rowTitle {
+  display: flex;
+  margin-bottom: 10px;
+}
+.exportBox label {
+  padding: 5px 0;
+  justify-content: space-between;
+  color: #51636a;
+  font-size: 13px;
+}
+.exportBox label:hover {
+  background: white;
+}
+.exportBox select {
+  min-width: 70%;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: #173931;
+  padding: 7px;
+}
+.exportBox p {
+  margin: 12px 0;
+  font-size: 12px;
+  color: #51636a;
+}
+.exportBox [role="alert"] {
+  color: #b24c15;
+}
+.fileActions {
+  display: flex;
+  gap: 10px;
+}
+.fileActions button {
+  flex: 1;
+}
+.fileActions button:last-child {
+  background: #09684f;
+  color: white;
+}
+.fileActions button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+@media (max-width: 760px) {
+  .exportBtn {
+    padding: 0;
+    width: 32px;
+    height: 32px;
+  }
+  .exportBtn span {
+    display: none;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .exportBox {
+    top: 37px;
+  }
+}

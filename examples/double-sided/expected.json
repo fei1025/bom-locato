@@ -1,0 +1,71 @@
+{
+  "name": "双面传感器板",
+  "groups": 5,
+  "parts": 7,
+  "pads": 41,
+  "bottom": [
+    "U2",
+    "R2",
+    "C2"
+  ],
+  "excluded": [],
+  "selection": [
+    "R1",
+    "R2"
+  ],
+  "keyPad": [
+    "U2",
+    972.6,
+    450.4
+  ],
+  "dnp": [],
+  "rows": [
+    {
+      "refs": [
+        "C1",
+        "C2"
+      ],
+      "quantity": 2,
+      "pkg": "C0402",
+      "model": "",
+      "value": "100nF"
+    },
+    {
+      "refs": [
+        "C3"
+      ],
+      "quantity": 1,
+      "pkg": "C0603",
+      "model": "",
+      "value": "1uF"
+    },
+    {
+      "refs": [
+        "R1",
+        "R2"
+      ],
+      "quantity": 2,
+      "pkg": "R0603",
+      "model": "",
+      "value": "10k"
+    },
+    {
+      "refs": [
+        "U1"
+      ],
+      "quantity": 1,
+      "pkg": "QFN-24_L5.6-W5.6-P0.50",
+      "model": "DEMO-IMU24",
+      "value": "IMU-24"
+    },
+    {
+      "refs": [
+        "U2"
+      ],
+      "quantity": 1,
+      "pkg": "SOT23-5-5_L4.2-W3.1-P0.95",
+      "model": "",
+      "value": "REG-5"
+    }
+  ]
+}

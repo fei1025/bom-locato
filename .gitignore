@@ -17,3 +17,13 @@ InteractiveBOM*.html
 *.key
 pcblink-probe-*/
 output/
+site/
+!examples/power-board/**/*.eprj3
+!examples/power-board/**/*.esch2
+!examples/power-board/**/*.epcb2
+!examples/mixed-board/**/*.eprj3
+!examples/mixed-board/**/*.esch2
+!examples/mixed-board/**/*.epcb2
+!examples/double-sided/**/*.eprj3
+!examples/double-sided/**/*.esch2
+!examples/double-sided/**/*.epcb2

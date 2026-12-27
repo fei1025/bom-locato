@@ -45,6 +45,26 @@ export function doctor() {
   return { version, ...rpc(exe, "doctor"), ...rpc(exe, "mode", "query") };
 }
 
+export function chooseBoard(
+  boards: { name: string; uuid: string }[],
+  board?: string,
+) {
+  if (!boards.length) throw Error("未读到 PCB，检查工程文件和客户端");
+  const selected = board
+    ? (boards.find((b: any) => b.uuid === board) ??
+      (boards.filter((b: any) => b.name === board).length === 1
+        ? boards.find((b: any) => b.name === board)
+        : null))
+    : boards.length === 1
+      ? boards[0]
+      : null;
+  if (!selected?.uuid)
+    throw Error(
+      "请用 --board 指定 PCB：" + JSON.stringify(boards).slice(0, 700),
+    );
+  return selected;
+}
+
 // Read canvas data from a disposable copy. Do not mutate the source project.
 export function probe(index: string, board?: string) {
   if (!index.endsWith(".eprj3")) throw Error("请选择工程目录内的 .eprj3 索引");
@@ -92,18 +112,7 @@ export function probe(index: string, board?: string) {
       }
       throw Error("未读到 PCB，检查工程文件和客户端");
     `);
-    const selected = board
-      ? (boards.find((b: any) => b.uuid === board) ??
-        (boards.filter((b: any) => b.name === board).length === 1
-          ? boards.find((b: any) => b.name === board)
-          : null))
-      : boards.length === 1
-        ? boards[0]
-        : null;
-    if (!selected?.uuid)
-      throw Error(
-        "请用 --board 指定 PCB：" + JSON.stringify(boards).slice(0, 700),
-      );
+    const selected = chooseBoard(boards, board);
     const data = invoke(`
       const id=${JSON.stringify(selected.uuid)};
       await eda.dmt_EditorControl.openDocument(id);
@@ -115,7 +124,8 @@ export function probe(index: string, board?: string) {
       return {
         components:parts.map(p=>({ref:p.getState_Designator(),x:p.getState_X(),y:p.getState_Y(),
           layer:p.getState_Layer(),rotation:p.getState_Rotation(),footprint:p.getState_Footprint(),
-          pads:p.getState_Pads(),include:p.getState_AddIntoBom()})),
+          pads:p.getState_Pads(),include:p.getState_AddIntoBom(),
+          dnp:/^(yes|true|1|dnp)$/i.test(String(p.getState_OtherProperty?.()?.DNP??"").trim())})),
         pads:pads.map(p=>({id:p.getState_PrimitiveId(),number:p.getState_PadNumber(),x:p.getState_X(),
           y:p.getState_Y(),layer:p.getState_Layer(),pad:p.getState_Pad()})),
         bytes:Array.from(new Uint8Array(await bom.arrayBuffer()))

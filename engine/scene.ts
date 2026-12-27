@@ -149,10 +149,12 @@ export function project(dir: string, board: string) {
     Math.max(...boxes.map((b) => b.maxX)),
     Math.max(...boxes.map((b) => b.maxY)),
   ];
+  // Render readable, upright reference labels in the viewer and on paper.
+  // Do not repeat EDA's raw label primitives over their own pads.
   const nativeLabels = new Set(
     objects
       .filter((o) => o.rec.type === "ATTR" && o.rec.data.key === "Designator")
-      .map((o) => o.rec.data.parentId),
+      .map((o) => o.node),
   );
   const parts = entries.map((o) => {
     const x = o.node.x,
@@ -165,7 +167,7 @@ export function project(dir: string, board: string) {
     } = o.bbox ?? { minX: x - 10, maxX: x + 10, minY: y - 10, maxY: y + 10 };
     return {
       ref: o.title,
-      nativeLabel: nativeLabels.has(o.id),
+      nativeLabel: false,
       face: Number(o.layerKey),
       x,
       y,
@@ -240,7 +242,10 @@ export function project(dir: string, board: string) {
     vias: draw("vias" + s, "#64997c"),
     body: draw("body" + s, "#70b59a"),
     pads: draw("pads" + s, "#f4c579"),
-    silk: markup(layer(s + 2), "#e9fbec"),
+    silk: markup(
+      layer(s + 2).filter((n) => !nativeLabels.has(n)),
+      "#e9fbec",
+    ),
   }));
   const pads = objects
     .filter((o) => o.rec.type === "PAD")

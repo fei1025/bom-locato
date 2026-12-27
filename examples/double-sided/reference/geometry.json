@@ -1,0 +1,338 @@
+{
+  "boardId": "435b57b689cc5fde",
+  "boardName": "PCB1",
+  "components": [
+    {
+      "ref": "U1",
+      "x": 450,
+      "y": 440,
+      "layer": 1,
+      "rotation": 90,
+      "footprint": {
+        "name": "QFN-24_L5.6-W5.6-P0.50"
+      },
+      "include": true,
+      "dnp": false
+    },
+    {
+      "ref": "U2",
+      "x": 1010,
+      "y": 405,
+      "layer": 2,
+      "rotation": 270,
+      "footprint": {
+        "name": "SOT23-5-5_L4.2-W3.1-P0.95"
+      },
+      "include": true,
+      "dnp": false
+    },
+    {
+      "ref": "R1",
+      "x": 200,
+      "y": 665,
+      "layer": 1,
+      "rotation": 90,
+      "footprint": {
+        "name": "R0603"
+      },
+      "include": true,
+      "dnp": false
+    },
+    {
+      "ref": "R2",
+      "x": 1200,
+      "y": 650,
+      "layer": 2,
+      "rotation": 0,
+      "footprint": {
+        "name": "R0603"
+      },
+      "include": true,
+      "dnp": false
+    },
+    {
+      "ref": "C1",
+      "x": 675,
+      "y": 650,
+      "layer": 1,
+      "rotation": 0,
+      "footprint": {
+        "name": "C0402"
+      },
+      "include": true,
+      "dnp": false
+    },
+    {
+      "ref": "C2",
+      "x": 970,
+      "y": 180,
+      "layer": 2,
+      "rotation": 90,
+      "footprint": {
+        "name": "C0402"
+      },
+      "include": true,
+      "dnp": false
+    },
+    {
+      "ref": "C3",
+      "x": 385,
+      "y": 190,
+      "layer": 1,
+      "rotation": 180,
+      "footprint": {
+        "name": "C0603"
+      },
+      "include": true,
+      "dnp": false
+    }
+  ],
+  "pads": [
+    {
+      "number": "",
+      "x": 105,
+      "y": 110,
+      "layer": 12
+    },
+    {
+      "number": "",
+      "x": 1280,
+      "y": 735,
+      "layer": 12
+    },
+    {
+      "number": "1",
+      "x": 529,
+      "y": 390.8,
+      "layer": 1
+    },
+    {
+      "number": "2",
+      "x": 529,
+      "y": 410.5,
+      "layer": 1
+    },
+    {
+      "number": "3",
+      "x": 529,
+      "y": 430.2,
+      "layer": 1
+    },
+    {
+      "number": "4",
+      "x": 529,
+      "y": 449.9,
+      "layer": 1
+    },
+    {
+      "number": "5",
+      "x": 529,
+      "y": 469.6,
+      "layer": 1
+    },
+    {
+      "number": "6",
+      "x": 529,
+      "y": 489.3,
+      "layer": 1
+    },
+    {
+      "number": "7",
+      "x": 499.3,
+      "y": 519,
+      "layer": 1
+    },
+    {
+      "number": "8",
+      "x": 479.6,
+      "y": 519,
+      "layer": 1
+    },
+    {
+      "number": "9",
+      "x": 459.9,
+      "y": 519,
+      "layer": 1
+    },
+    {
+      "number": "10",
+      "x": 440.2,
+      "y": 519,
+      "layer": 1
+    },
+    {
+      "number": "11",
+      "x": 420.5,
+      "y": 519,
+      "layer": 1
+    },
+    {
+      "number": "12",
+      "x": 400.8,
+      "y": 519,
+      "layer": 1
+    },
+    {
+      "number": "13",
+      "x": 371,
+      "y": 489.3,
+      "layer": 1
+    },
+    {
+      "number": "14",
+      "x": 371,
+      "y": 469.6,
+      "layer": 1
+    },
+    {
+      "number": "15",
+      "x": 371,
+      "y": 449.9,
+      "layer": 1
+    },
+    {
+      "number": "16",
+      "x": 371,
+      "y": 430.2,
+      "layer": 1
+    },
+    {
+      "number": "17",
+      "x": 371,
+      "y": 410.5,
+      "layer": 1
+    },
+    {
+      "number": "18",
+      "x": 371,
+      "y": 390.8,
+      "layer": 1
+    },
+    {
+      "number": "19",
+      "x": 499.3,
+      "y": 361,
+      "layer": 1
+    },
+    {
+      "number": "20",
+      "x": 479.6,
+      "y": 361,
+      "layer": 1
+    },
+    {
+      "number": "21",
+      "x": 459.9,
+      "y": 361,
+      "layer": 1
+    },
+    {
+      "number": "22",
+      "x": 440.2,
+      "y": 361,
+      "layer": 1
+    },
+    {
+      "number": "23",
+      "x": 420.5,
+      "y": 361,
+      "layer": 1
+    },
+    {
+      "number": "24",
+      "x": 400.8,
+      "y": 361,
+      "layer": 1
+    },
+    {
+      "number": "1",
+      "x": 972.6,
+      "y": 450.4,
+      "layer": 2
+    },
+    {
+      "number": "2",
+      "x": 1010,
+      "y": 450.4,
+      "layer": 2
+    },
+    {
+      "number": "3",
+      "x": 1047.4,
+      "y": 450.4,
+      "layer": 2
+    },
+    {
+      "number": "4",
+      "x": 1047.4,
+      "y": 359.6,
+      "layer": 2
+    },
+    {
+      "number": "5",
+      "x": 972.6,
+      "y": 359.6,
+      "layer": 2
+    },
+    {
+      "number": "2",
+      "x": 200,
+      "y": 694.7,
+      "layer": 1
+    },
+    {
+      "number": "1",
+      "x": 200,
+      "y": 635.3,
+      "layer": 1
+    },
+    {
+      "number": "2",
+      "x": 1229.7,
+      "y": 650,
+      "layer": 2
+    },
+    {
+      "number": "1",
+      "x": 1170.3,
+      "y": 650,
+      "layer": 2
+    },
+    {
+      "number": "1",
+      "x": 656,
+      "y": 650,
+      "layer": 1
+    },
+    {
+      "number": "2",
+      "x": 694,
+      "y": 650,
+      "layer": 1
+    },
+    {
+      "number": "1",
+      "x": 970,
+      "y": 161,
+      "layer": 2
+    },
+    {
+      "number": "2",
+      "x": 970,
+      "y": 199,
+      "layer": 2
+    },
+    {
+      "number": "2",
+      "x": 357.4,
+      "y": 190,
+      "layer": 1
+    },
+    {
+      "number": "1",
+      "x": 412.6,
+      "y": 190,
+      "layer": 1
+    }
+  ]
+}

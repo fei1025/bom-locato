@@ -1,0 +1,85 @@
+{
+  "name": "多封装混装板",
+  "groups": 7,
+  "parts": 9,
+  "pads": 58,
+  "bottom": [],
+  "excluded": [],
+  "selection": [
+    "C1",
+    "C2"
+  ],
+  "keyPad": [
+    "U2",
+    1315,
+    443.5
+  ],
+  "dnp": [],
+  "rows": [
+    {
+      "refs": [
+        "C1",
+        "C2"
+      ],
+      "quantity": 2,
+      "pkg": "C0402",
+      "model": "",
+      "value": "100nF"
+    },
+    {
+      "refs": [
+        "C3"
+      ],
+      "quantity": 1,
+      "pkg": "C0603",
+      "model": "",
+      "value": "100nF"
+    },
+    {
+      "refs": [
+        "R1",
+        "R2"
+      ],
+      "quantity": 2,
+      "pkg": "R0603",
+      "model": "",
+      "value": "10k"
+    },
+    {
+      "refs": [
+        "R3"
+      ],
+      "quantity": 1,
+      "pkg": "R0402",
+      "model": "",
+      "value": "10k"
+    },
+    {
+      "refs": [
+        "U1"
+      ],
+      "quantity": 1,
+      "pkg": "QFN-32_L6.6-W6.6-P0.50",
+      "model": "DEMO-MX32",
+      "value": "MX-32"
+    },
+    {
+      "refs": [
+        "U2"
+      ],
+      "quantity": 1,
+      "pkg": "SOP-8_L8.1-W5.1-P1.27",
+      "model": "",
+      "value": "MX-08"
+    },
+    {
+      "refs": [
+        "USB1"
+      ],
+      "quantity": 1,
+      "pkg": "USB_C-6_L9.9-W6.2-P0.65",
+      "model": "",
+      "value": "USB-C"
+    }
+  ]
+}

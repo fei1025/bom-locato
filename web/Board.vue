@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, h, ref, shallowRef, nextTick, onMounted } from "vue";
+import { sheet } from "../src/sheet";
+import { download, pdf } from "./download";
 import { Icon } from "./icons";
 const data = JSON.parse(document.querySelector("#payload")!.textContent!);
 const { parts, groups, sides, bounds, shape, outline, holes, warnings } = data;
@@ -56,6 +58,8 @@ const single = computed(() =>
 );
 const list = computed(() => {
   const q = search.value.trim().toLowerCase();
+  // An exact designator wins over a substring in a model or footprint (R2 vs PWR2).
+  const exact = q && parts.some((p) => p.ref.toLowerCase() === q);
   return groups
     .map((g, i) => {
       const all =
@@ -66,7 +70,7 @@ const list = computed(() => {
       const refs = g.refs.filter(
         (r) =>
           (!side.value || byRef.get(r)?.face === side.value) &&
-          (all || r.toLowerCase().includes(q)),
+          (exact ? r.toLowerCase() === q : all || r.toLowerCase().includes(q)),
       );
       return { ...g, i, refs };
     })
@@ -285,6 +289,66 @@ function save() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
+const paper = ref("A4"),
+  scale = ref("fit"),
+  printFace = ref(0),
+  printing = ref(false),
+  printError = ref(""),
+  scope = ref("all");
+function showExport() {
+  printFace.value = mode.value;
+  scope.value = selected.value.length
+    ? "selected"
+    : filterOn.value
+      ? "filtered"
+      : "all";
+  printError.value = "";
+  toggle("export");
+}
+async function drawFile(kind: string) {
+  printing.value = true;
+  printError.value = "";
+  try {
+    const ids = printFace.value ? [printFace.value] : [1, 2];
+    const refs =
+      scope.value === "selected"
+        ? selected.value
+        : scope.value === "filtered"
+          ? [...matching.value]
+          : [];
+    if (scope.value !== "all" && !refs.length) throw Error("没有可高亮的元件");
+    if (
+      refs.length &&
+      !parts.some((p) => ids.includes(p.face) && refs.includes(p.ref))
+    )
+      throw Error("选中的位号不在该板面，请切换导出面");
+    const pages = ids.map((face) =>
+      sheet(data, {
+        face,
+        paper: paper.value,
+        scale: scale.value,
+        refs,
+        layers: layers.value,
+      }),
+    );
+    const filename = [
+      data.name,
+      data.title,
+      printFace.value ? faceName(printFace.value) : "双面",
+    ].join("-");
+    if (kind === "pdf") download(await pdf(pages), filename + ".pdf");
+    else
+      download(
+        new Blob([pages[0].svg], { type: "image/svg+xml;charset=utf-8" }),
+        filename + ".svg",
+      );
+    menu.value = "";
+  } catch (e) {
+    printError.value = e.message;
+  } finally {
+    printing.value = false;
+  }
+}
 const initial = document.documentElement.outerHTML;
 onMounted(() => {
   window.addEventListener("keydown", key);
@@ -332,6 +396,57 @@ onMounted(() => {
         <button class="light" @click="expand" title="切换全屏">
           <Icon name="expand" />
         </button>
+        <button class="exportBtn" title="导出装配图" @click.stop="showExport">
+          <Icon name="print" /><span>装配图</span>
+        </button>
+        <aside class="popover exportBox" v-if="menu === 'export'" @click.stop>
+          <div class="rowTitle">
+            <h2>导出装配定位图</h2>
+            <button @click="menu = ''" aria-label="关闭导出">
+              <Icon name="close" />
+            </button>
+          </div>
+          <label
+            >板面<select v-model.number="printFace" aria-label="导出板面">
+              <option :value="1">正面</option>
+              <option :value="2">背面 · 水平镜像</option>
+              <option :value="0">双面 · 分页</option>
+            </select></label
+          >
+          <label
+            >高亮<select v-model="scope" aria-label="高亮范围">
+              <option value="all">不高亮</option>
+              <option value="selected" :disabled="!selected.length">
+                当前选中（{{ selected.length }}）
+              </option>
+              <option value="filtered">筛选结果（{{ matching.size }}）</option>
+            </select></label
+          >
+          <label
+            >纸张<select v-model="paper" aria-label="纸张">
+              <option>A4</option>
+              <option>A3</option>
+            </select></label
+          >
+          <label
+            >比例<select v-model="scale" aria-label="比例">
+              <option value="fit">适应纸张</option>
+              <option value="actual">原尺寸 1:1</option>
+            </select></label
+          >
+          <p>
+            按当前图层输出完整板框。双面 PDF 每面一页，SVG
+            请逐面保存。打印时选择 100% 并核对 50 mm 校准尺。
+          </p>
+          <p v-if="printError" role="alert">{{ printError }}</p>
+          <div class="fileActions">
+            <button :disabled="printing || !printFace" @click="drawFile('svg')">
+              保存 SVG</button
+            ><button :disabled="printing" @click="drawFile('pdf')">
+              {{ printing ? "正在生成…" : "保存 PDF" }}
+            </button>
+          </div>
+        </aside>
         <button class="primary" @click="save" title="另存交互式 HTML">
           <Icon name="download" /><span>保存离线版</span>
         </button>
@@ -406,6 +521,7 @@ onMounted(() => {
                 }"
                 :title="
                   r +
+                  (byRef.get(r)?.dnp ? ' · DNP 不贴装' : '') +
                   ' · ' +
                   (byRef.has(r) ? faceName(byRef.get(r).face) : '无位置')
                 "
@@ -415,8 +531,8 @@ onMounted(() => {
               </button>
             </div>
             <div class="descr">
-              <b :title="g.value || g.model">{{
-                g.value || g.model || "—"
+              <b :title="[g.value, g.model].filter(Boolean).join(' · ')">{{
+                [g.value, g.model].filter(Boolean).join(" · ") || "—"
               }}</b><small :title="g.pkg">{{ g.pkg || "—" }}</small>
             </div>
             <strong class="qty">{{
@@ -574,7 +690,7 @@ onMounted(() => {
                         Math.pow(zoom, 0.58)
                       "
                     >
-                      {{ p.ref }}
+                      {{ p.dnp ? p.ref + " DNP" : p.ref }}
                     </text>
                   </template>
                 </g>

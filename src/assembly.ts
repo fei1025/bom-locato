@@ -6,6 +6,7 @@ import {
   statSync,
 } from "node:fs";
 import { join, resolve } from "node:path";
+import { createHash } from "node:crypto";
 import { parse } from "csv-parse/sync";
 import { probe } from "./eda.js";
 
@@ -28,6 +29,7 @@ interface Component {
   ref: string;
   layer: number;
   include: boolean;
+  dnp?: boolean;
   footprint?: { name: string };
   x: number;
   y: number;
@@ -109,20 +111,29 @@ export function match(scene: Scene, components: Component[], rows: Row[]) {
         model: "",
         code: "",
         maker: "",
-        value: c.include === false ? "未计入 BOM" : "缺少物料记录",
+        value: c.dnp
+          ? "DNP · 不贴装"
+          : c.include === false
+            ? "未计入 BOM"
+            : "缺少物料记录",
         excluded: true,
         missing: c.include !== false,
       });
       if (c.include !== false) scene.warnings.push("BOM 未匹配：" + p.ref);
     }
-    return { ...p, group };
+    return { ...p, group, ...(c.dnp ? { dnp: true } : {}) };
   });
   for (const ref of new Set([...index.keys(), ...byRef.keys()]))
     if (!seen.has(ref)) scene.warnings.push("无图形位置：" + ref);
   return { ...scene, parts, groups };
 }
 
-export async function generate(dir: string, board: string) {
+export async function generate(
+  dir: string,
+  board: string,
+  projectDir = join(dir, "project"),
+  outputDir = dir,
+) {
   const moduleUrl = new URL("./engine.js", import.meta.url);
   const { project } = await import(moduleUrl.href);
   const snapshot = JSON.parse(readFileSync(join(dir, "geometry.json"), "utf8"));
@@ -132,13 +143,20 @@ export async function generate(dir: string, board: string) {
     board !== snapshot.boardName
   )
     throw Error("快照不属于目标 PCB，请重新运行 open：" + board);
-  const scene: Scene = project(join(dir, "project"), snapshot.boardId ?? board);
+  const scene: Scene = project(projectDir, snapshot.boardId ?? board);
   const data = match(
     scene,
     snapshot.components,
     parseBOM(readFileSync(join(dir, "BOM.csv"))),
   );
-  const payload = JSON.stringify(data).replaceAll("<", "\\u003c");
+  const revision = createHash("sha256")
+    .update(JSON.stringify(data))
+    .digest("hex")
+    .slice(0, 8);
+  const payload = JSON.stringify({ ...data, revision }).replaceAll(
+    "<",
+    "\\u003c",
+  );
   const asset = (name: string) =>
     readFileSync(new URL(name, import.meta.url), "utf8");
   const app = asset("app.js").replace(/<\/script/gi, "<\\/script");
@@ -147,7 +165,7 @@ export async function generate(dir: string, board: string) {
 <style>${asset("../web/theme.css")}</style></head><body><div id="app"></div>
 <script type="application/json" id="payload">${payload}</script>
 <script>/*${asset("../node_modules/vue/LICENSE")}*/\n${app}</script></body></html>`;
-  const path = resolve(dir, "assembly.html");
+  const path = resolve(outputDir, "assembly.html");
   writeFileSync(path, html);
   console.log(
     "装配页面",

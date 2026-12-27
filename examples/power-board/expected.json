@@ -1,0 +1,62 @@
+{
+  "name": "电源模块板",
+  "groups": 4,
+  "parts": 7,
+  "pads": 16,
+  "bottom": [],
+  "excluded": [
+    "C2"
+  ],
+  "selection": [
+    "R1",
+    "R2"
+  ],
+  "keyPad": [
+    "U1",
+    460,
+    580
+  ],
+  "dnp": [
+    "C2"
+  ],
+  "rows": [
+    {
+      "refs": [
+        "C1"
+      ],
+      "quantity": 1,
+      "pkg": "C0603",
+      "model": "",
+      "value": "10uF"
+    },
+    {
+      "refs": [
+        "J1",
+        "J2"
+      ],
+      "quantity": 2,
+      "pkg": "PWR2",
+      "model": "",
+      "value": "POWER"
+    },
+    {
+      "refs": [
+        "R1",
+        "R2"
+      ],
+      "quantity": 2,
+      "pkg": "R0603",
+      "model": "",
+      "value": "10k"
+    },
+    {
+      "refs": [
+        "U1"
+      ],
+      "quantity": 1,
+      "pkg": "BUCK4",
+      "model": "DEMO-5V",
+      "value": "DC-DC 5V"
+    }
+  ]
+}

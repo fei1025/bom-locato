@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { exportBoard } from "./export.js";
 import { Command } from "commander";
 import { readFileSync } from "node:fs";
 import { convert, generate, inputIndex } from "./assembly.js";
@@ -12,8 +13,20 @@ import { doctor, probe } from "./eda.js";
 
 const cli = new Command()
   .name("pcblink")
-  .version("0.2.0")
+  .version("0.3.0")
   .description("PCBLink · 交互式 BOM 共享");
+cli
+  .command("export <input>")
+  .description("从工程、快照或装配页面导出 HTML、SVG 或 PDF")
+  .requiredOption("--out <file>", "输出文件路径")
+  .option("--board <name>", "板名或 UUID")
+  .option("--format <format>", "html、svg、pdf，默认按扩展名")
+  .option("--side <side>", "top、bottom 或 both")
+  .option("--refs <refs>", "高亮位号，逗号分隔")
+  .option("--paper <size>", "A4 或 A3")
+  .option("--scale <mode>", "fit 或 actual")
+  .option("--force", "覆盖同名输出文件")
+  .action(exportBoard);
 cli
   .command("doctor")
   .description("检测本机网卡及 EDA 客户端")
