@@ -1,7 +1,12 @@
-param([string]$Project, [switch]$CurrentPCB)
+param([string]$Project, [switch]$CurrentPCB, [switch]$SharePCB)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 Add-Type -AssemblyName System.Windows.Forms
+$lastProject = Join-Path $PWD '.local/assistant-project.txt'
+if ($SharePCB -and !$Project -and (Test-Path -LiteralPath $lastProject)) {
+  $saved = [IO.File]::ReadAllText($lastProject)
+  if (Test-Path -LiteralPath $saved -PathType Leaf) { $Project = $saved }
+}
 if (-not $Project) {
   $dialog = New-Object System.Windows.Forms.OpenFileDialog
   $dialog.Title = 'PCBLink - Open an EasyEDA Pro project'
@@ -16,6 +21,13 @@ if (-not (Test-Path -LiteralPath 'node_modules/@vue/compiler-sfc')) {
 npm.cmd run build
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+if ($SharePCB) {
+  $Project = (Resolve-Path -LiteralPath $Project).Path
+  [void][IO.Directory]::CreateDirectory((Split-Path -Parent $lastProject))
+  [IO.File]::WriteAllText($lastProject, $Project)
+  node dist/cli.js assistant $Project --stay
+  exit $LASTEXITCODE
+}
 if ($CurrentPCB) {
   node dist/cli.js connect $Project --auto
   exit $LASTEXITCODE

@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PCBLink · 扫码焊接</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    [hidden] {
+      display: none !important;
+    }
+    :root {
+      font:
+        15px/1.6 "Segoe UI",
+        "Microsoft YaHei",
+        sans-serif;
+      color: #123932;
+      background: #edf3ee;
+      --ink: #064c40;
+      --muted: #526e66;
+      --line: #dce6e0;
+    }
+    body {
+      margin: 0;
+      display: grid;
+      min-height: 100vh;
+      place-items: center;
+      padding: 28px 0;
+      background-image: radial-gradient(#8fa99b36 1px, transparent 1px);
+      background-size: 19px 19px;
+    }
+    main {
+      width: min(92vw, 820px);
+      background: white;
+      border-radius: 22px;
+      box-shadow: 0 18px 54px #2049370e;
+      border: 1px solid var(--line);
+      padding: 0 clamp(20px, 4vw, 40px);
+    }
+    header,
+    section,
+    .row,
+    form,
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    header,
+    section,
+    .row {
+      justify-content: space-between;
+    }
+    header {
+      padding: 21px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      font:
+        bold 22px "Segoe UI",
+        sans-serif;
+      letter-spacing: -0.7px;
+      gap: 9px;
+    }
+    .brand svg {
+      width: 34px;
+    }
+    #status {
+      background: #eef2f1;
+      color: var(--muted);
+      border-radius: 24px;
+      padding: 5px 13px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    #status.live {
+      background: #dcf7ea;
+      color: #06664d;
+    }
+    section {
+      padding: 27px 0;
+      gap: 30px;
+    }
+    article {
+      min-width: 0;
+      flex: 1;
+    }
+    small,
+    footer,
+    label,
+    .note,
+    p {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    small {
+      overflow-wrap: anywhere;
+      letter-spacing: 0.08em;
+      font-weight: bold;
+    }
+    h1 {
+      font-size: clamp(23px, 4vw, 32px);
+      line-height: 1.3;
+      margin: 7px 0 3px;
+      overflow-wrap: anywhere;
+    }
+    p {
+      margin: 4px 0 17px;
+    }
+    #qr {
+      width: 235px;
+      flex: none;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      overflow: hidden;
+      text-align: center;
+      font-size: 13px;
+      font-weight: bold;
+      color: var(--ink);
+      background: #edf7f2;
+      padding-bottom: 10px;
+    }
+    #code {
+      display: grid;
+      background: white;
+      margin-bottom: 9px;
+    }
+    #code svg {
+      width: 100%;
+    }
+    dl {
+      display: flex;
+      gap: 32px;
+      margin: 19px 0;
+    }
+    dd {
+      margin: 0;
+      font:
+        600 26px/1.35 "Segoe UI",
+        sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    dt {
+      color: var(--muted);
+      font-size: 13px;
+    }
+    button,
+    a,
+    input,
+    select {
+      border: 1px solid var(--line);
+      border-radius: 9px;
+      height: 41px;
+      padding: 0 13px;
+      background: white;
+      color: var(--ink);
+      font: inherit;
+      font-size: 14px;
+    }
+    button,
+    a {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      text-decoration: none;
+      font-weight: 600;
+      justify-content: center;
+    }
+    a {
+      background: #08654f;
+      border-color: #08654f;
+      color: white;
+      margin-right: 6px;
+    }
+    button:hover,
+    a:hover {
+      filter: brightness(0.95);
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: wait;
+    }
+    #stop {
+      color: #a6392a;
+      border-color: #efd3cd;
+      flex: none;
+    }
+    code {
+      font:
+        14px/1.6 Consolas,
+        monospace;
+      user-select: all;
+      overflow-wrap: anywhere;
+    }
+    .row {
+      padding: 12px 15px;
+      background: #f3f7f5;
+      border-radius: 12px;
+    }
+    details {
+      margin-top: 18px;
+    }
+    summary {
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    form {
+      align-items: end;
+      flex-wrap: wrap;
+      padding: 10px 0 0;
+    }
+    label {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+    }
+    label:first-child {
+      flex: 1;
+      min-width: min(240px, 100%);
+    }
+    input {
+      width: 120px;
+    }
+    select {
+      width: 100%;
+    }
+    aside {
+      margin-top: 17px;
+      background: #fff4df;
+      color: #815318;
+      border-radius: 9px;
+      font-size: 14px;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+      padding: 12px;
+    }
+    footer {
+      margin-top: 20px;
+      padding: 18px 0;
+      border-top: 1px solid var(--line);
+    }
+    @media (max-width: 615px) {
+      section,
+      .row {
+        align-items: start;
+        flex-direction: column;
+        gap: 16px;
+      }
+      #qr {
+        align-self: center;
+        width: min(100%, 255px);
+      }
+      dl {
+        gap: 23px;
+      }
+      form button {
+        flex: 1;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 36 36" fill="none">
+          <rect width="36" height="36" rx="10" fill="#075846" />
+          <path
+            d="M9 25V12h9l9 9M9 19h7l5 6h6"
+            stroke="#b5f3ca"
+            stroke-width="2.3"
+          />
+          <g fill="#fff">
+            <circle cx="9" cy="12" r="3" />
+            <circle cx="9" cy="25" r="3" />
+            <circle cx="26" cy="20" r="3" />
+          </g></svg
+        >PCBLink
+      </div>
+      <div id="status" role="status">正在连接</div>
+    </header>
+    <aside id="alert" role="alert" hidden></aside>
+    <section>
+      <article>
+        <small id="kind">本机共享面板</small>
+        <h1 id="board">等待 EDA 生成装配页</h1>
+        <p id="revision"></p>
+        <dl id="stats" hidden>
+          <div>
+            <dt>待装元件</dt>
+            <dd id="pending"></dd>
+          </div>
+          <div>
+            <dt>全部元件</dt>
+            <dd id="total"></dd>
+          </div>
+          <div>
+            <dt>待核对项</dt>
+            <dd id="issues"></dd>
+          </div>
+        </dl>
+        <div id="actions" hidden>
+          <a id="open" target="_blank" rel="noreferrer">打开装配页 ↗</a
+          ><button id="copy">复制链接</button>
+        </div>
+      </article>
+      <div id="qr" hidden>
+        <div id="code"></div>
+        手机连接同一局域网后扫码
+      </div>
+    </section>
+    <div id="link" class="row" hidden>
+      <code id="url"></code><button id="stop">停止共享</button>
+    </div>
+    <details id="network">
+      <summary id="address">选择网卡与端口</summary>
+      <form>
+        <label>局域网网卡<select id="ip" required></select></label
+        ><label
+          >端口<input
+            id="port"
+            type="number"
+            min="1"
+            max="65535"
+            placeholder="自动分配" /></label
+        ><button id="apply">应用设置</button>
+      </form>
+      <p class="note">共享中切换地址会生成新二维码，旧链接随即失效。</p>
+    </details>
+    <footer>
+      此面板仅本机可用。拥有分享链接的人可以查看并保存装配页。<br />保持电脑和助手运行。若手机无法连接，请检查网卡、访客网络隔离和防火墙。
+    </footer>
+  </main>
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const set = (id, text) => {
+      $(id).textContent = text;
+    };
+    let current = "",
+      networks = "",
+      version = 0,
+      problem = "",
+      busy = false;
+    function render(s) {
+      const c = s.current,
+        live = !!c && s.available;
+      const ip = s.endpoint.ip;
+      const key = JSON.stringify([ip, s.endpoint.port, s.interfaces]);
+      if (key !== networks) {
+        networks = key;
+        $("ip").replaceChildren(
+          ...s.interfaces.map(
+            (i) =>
+              new Option(
+                i.name + " · " + i.address,
+                i.address,
+                false,
+                i.address === ip,
+              ),
+          ),
+        );
+        $("port").value = s.endpoint.port || "";
+      }
+      set(
+        "status",
+        s.working
+          ? "正在生成"
+          : c
+            ? live
+              ? "● 局域网共享中"
+              : "网卡已断开"
+            : "未共享",
+      );
+      $("status").className = live ? "live" : "";
+      const warning = [
+        problem,
+        s.notice,
+        !s.available ? "所选网卡不可用，请切换网卡。" : "",
+        s.working ? "正在校验 " + s.working + " 的磁盘版本…" : "",
+        live && (problem || s.notice || s.working)
+          ? "仍在共享上一次成功版本 " + c.revision
+          : "",
+        ...(c?.issues || []),
+      ]
+        .filter(Boolean)
+        .join("\n");
+      set("alert", warning);
+      $("alert").hidden = !warning;
+      set("kind", c ? "当前共享 · " + c.name : "本机共享面板");
+      set("board", c?.title || s.working || "等待 EDA 生成装配页");
+      set(
+        "revision",
+        c
+          ? "版本 " +
+              c.revision +
+              "  ·  " +
+              new Date(c.published).toLocaleTimeString("zh-CN") +
+              " 发布"
+          : "回到已保存的 PCB 编辑页，点击「生成并扫码焊接」。",
+      );
+      $("link").hidden = !c && !s.working;
+      $("stats").hidden = !c;
+      $("qr").hidden = $("actions").hidden = !live;
+      set("pending", c?.pending);
+      set("total", c?.total);
+      set("issues", c?.issues.length);
+      const url = live ? c.url : "";
+      if (current !== url) {
+        $("code").innerHTML = live ? c.qr : "";
+        if (live) $("open").href = url;
+        else $("open").removeAttribute("href");
+        current = url;
+        set("copy", "复制链接");
+      }
+      set("url", url || (c ? "请切换网卡" : "尚未发布"));
+      set("stop", c ? "停止共享" : "取消发布");
+      $("apply").disabled = !!s.working || s.changing || busy;
+      set(
+        "address",
+        "网卡与端口 · " +
+          (c ? new URL(c.url).host : ip + ":" + (s.endpoint.port || "自动")),
+      );
+      if (!s.available) $("network").open = true;
+    }
+    async function update(action = "state", body = {}) {
+      const write = action !== "state";
+      if (!write && busy) return;
+      if (write) {
+        busy = true;
+        problem = "";
+      }
+      const id = ++version;
+      try {
+        const res = await fetch(
+          action,
+          write
+            ? {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "X-PCBLink": "host",
+                },
+                body: JSON.stringify(body),
+              }
+            : { cache: "no-store" },
+        );
+        const s = await res.json();
+        if (id !== version) return;
+        if (!res.ok) {
+          problem = s.error || "操作未完成";
+          set("alert", problem);
+          $("alert").hidden = false;
+          return;
+        }
+        if (write) busy = false;
+        render(s);
+      } catch {
+        if (id !== version) return;
+        current = "";
+        $("qr").hidden = $("actions").hidden = $("link").hidden = true;
+        set("status", "助手连接中断");
+        $("status").className = "";
+        set("alert", "请检查本机助手是否仍在运行。");
+        $("alert").hidden = false;
+      } finally {
+        if (write) busy = false;
+      }
+    }
+    $("copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(current);
+        set("copy", "已复制");
+      } catch {
+        set("copy", "请手动复制");
+      }
+    };
+    $("stop").onclick = () => update("stop");
+    document.querySelector("form").onsubmit = (e) => {
+      e.preventDefault();
+      update("network", { ip: $("ip").value, port: Number($("port").value) });
+    };
+    async function poll() {
+      await update();
+      setTimeout(poll, 1200);
+    }
+    poll();
+  </script>
+</html>

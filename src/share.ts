@@ -121,9 +121,16 @@ export async function startShare(
   if (opts.ip && !opts.lan) throw Error("--ip 需要配合 --lan 使用");
   if (opts.lan && !list.some((i) => i.address === host))
     throw Error("未找到对应局域网网卡，请运行 doctor 核对地址");
-  const { files, warnings } = await snapshot(input, opts.asset);
+  const data = await snapshot(input, opts.asset);
+  return publishSnapshot(data, host, opts.port);
+}
+
+export type Snapshot = Awaited<ReturnType<typeof snapshot>>;
+export async function publishSnapshot(data: Snapshot, host: string, port = 0) {
+  let { files, warnings } = data;
   const app = Fastify({ logger: false, forceCloseConnections: true });
-  const root = "/s/" + randomBytes(16).toString("hex") + "/";
+  const token = () => "/s/" + randomBytes(16).toString("hex") + "/";
+  let root = token();
   // Only serve the immutable map. Requests never touch a file system path.
   app.get("/*", async (req, reply) => {
     const path = req.params as { "*": string };
@@ -143,11 +150,29 @@ export async function startShare(
       .type(mime[extname(name).toLowerCase()])
       .send(data);
   });
-  const origin = await app.listen({ host, port: opts.port ?? 0 });
+  const origin = await app.listen({ host, port });
   return {
-    url: origin + root,
-    warnings,
-    count: files.size,
+    get url() {
+      return origin + root;
+    },
+    get warnings() {
+      return warnings;
+    },
+    get count() {
+      return files.size;
+    },
+    // Prepare the new URL and QR before atomically invalidating the old path.
+    prepare(next: Snapshot) {
+      const nextRoot = token();
+      return {
+        url: origin + nextRoot,
+        commit() {
+          files = next.files;
+          warnings = next.warnings;
+          root = nextRoot;
+        },
+      };
+    },
     close: () => app.close(),
   };
 }

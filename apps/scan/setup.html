@@ -1,0 +1,22 @@
+<div id="setup" hidden>
+  <h1>首次使用 · 配对本机助手</h1>
+  <p>先在扩展管理器中为 PCBLink 扫码焊接勾选「外部交互」。</p>
+  <p>
+    1　保存并运行随扩展提供的 Windows
+    助手。确认安装后，助手会在登录时启动，可在托盘关闭。
+  </p>
+  <button id="install">保存 PCBLinkHelper.exe</button>
+  <p>
+    2　从助手窗口复制配对密钥，粘贴到下方。请勿分享密钥或为此扩展开启配置同步。
+  </p>
+  <input
+    style="width: 65%"
+    id="secret"
+    type="password"
+    maxlength="32"
+    autocomplete="off"
+    placeholder="本机配对密钥"
+  />
+  <button id="pair">验证并保存</button>
+  <p>配对不会发布工程。完成后打开已保存的 PCB，点击「生成并扫码焊接」。</p>
+</div>

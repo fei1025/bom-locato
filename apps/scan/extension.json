@@ -1,0 +1,36 @@
+{
+  "name": "pcblink-scan",
+  "uuid": "b7213418a1ed4ac5bc9e49b5d86bda21",
+  "version": "0.5.0",
+  "displayName": "PCBLink 扫码焊接",
+  "description": "在已保存的 PCB 编辑页生成只读装配图并共享给局域网，含 Windows 助手。请开启外部交互。",
+  "publisher": "PCBLink",
+  "license": "MIT",
+  "engines": { "eda": "^4.1.140" },
+  "categories": "PCB",
+  "keywords": ["BOM", "装配"],
+  "images": {},
+  "activationEvents": {},
+  "dependentExtensions": {},
+  "entry": "./dist/index",
+  "headerMenus": {
+    "pcb": [
+      {
+        "id": "pcbScanMenu",
+        "title": "PCBLink 扫码",
+        "menuItems": [
+          {
+            "id": "pcbScanNow",
+            "title": "生成并扫码焊接（局域网）",
+            "registerFn": "startShare"
+          },
+          {
+            "id": "pcbScanSetup",
+            "title": "安装或配对 Windows 助手",
+            "registerFn": "setup"
+          }
+        ]
+      }
+    ]
+  }
+}

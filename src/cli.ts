@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { assistant } from "./assistant.js";
 import { connect } from "./connect.js";
 import { exportBoard } from "./export.js";
 import { Command } from "commander";
@@ -16,6 +17,16 @@ const cli = new Command()
   .name("pcblink")
   .version("0.3.0")
   .description("PCBLink · 交互式 BOM 共享");
+cli
+  .command("assistant <project>")
+  .description("在 EDA 内提供生成并扫码焊接按钮，点击后启动局域网共享")
+  .option("--session <id>", "指定可见的 EDA 工程窗口")
+  .option("--stay", "等待已选工程打开，窗口断开后停止共享并等待重新连接")
+  .option("--ip <address>", "指定 doctor 列出的局域网地址")
+  .option("--port <number>", "固定共享端口，默认自动分配")
+  .option("--once", "发布一次，在面板停止共享后退出助手")
+  .option("--no-open", "在终端打印面板地址，不自动打开浏览器")
+  .action(assistant);
 cli
   .command("connect <project>")
   .description("连接已打开的 EDA 工程，生成当前板的本机装配页（T08）")

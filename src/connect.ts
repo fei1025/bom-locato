@@ -13,7 +13,7 @@ const extension = () =>
       "utf8",
     ),
   );
-interface Click {
+export interface Click {
   projectId: string;
   boardId: string;
   boardName: string;
@@ -185,14 +185,14 @@ export const waitForClick = `return await new Promise(resolve=>{
 // waiting inside the editor after Ctrl+C cannot confirm a dead helper.
 export const acknowledge = `eda.sys_MessageBus.publishPublic("pcblink56fca39c.generate.ack."+__CLI__.args.at,true);\n`;
 
-export async function connect(input: string, opts: Options) {
+export function editor(input: string, session?: string) {
   const index = realpathSync.native(inputIndex(input));
   if (!index.endsWith(".eprj3")) throw Error("需要已保存的 .eprj3 工程");
   const { exe } = detect();
   const id = bindSession(
     rpc(exe, "session", "list"),
     index,
-    opts.session,
+    session,
     (sessionId) => {
       try {
         return (
@@ -245,6 +245,43 @@ export async function connect(input: string, opts: Options) {
       console.warn("无法通知 EDA，请查看本机日志");
     }
   };
+
+  return { index, exe, id, invoke, toast };
+}
+export async function buildCurrent(
+  { index, invoke }: ReturnType<typeof editor>,
+  click: Click,
+  ack = false,
+) {
+  const active = invoke((ack ? acknowledge : "") + measure, {
+    index,
+    at: click.at,
+  });
+  const before = diskStamp(index);
+  assertCurrent(click, active);
+  const report = probe(index, click.boardId);
+  if (report.boardId !== click.boardId || report.board !== click.boardName)
+    throw Error("磁盘 PCB 标识不匹配，请保存后重试");
+  const copy = join(report.dir, "project", basename(index));
+  if (before !== diskStamp(copy) || before !== diskStamp(index))
+    throw Error("读取期间工程发生变化，请等待保存完成后重试");
+  const saved = JSON.parse(
+    readFileSync(join(report.dir, "geometry.json"), "utf8"),
+  );
+  verifySaved(
+    active,
+    saved.components,
+    readFileSync(join(report.dir, "BOM.csv")),
+  );
+  const path = await generate(report.dir, click.boardId);
+  assertCurrent(click, invoke(activeCode + "return info"));
+  if (before !== diskStamp(index)) throw Error("生成时工程已更新，请重新生成");
+
+  return { path, report };
+}
+export async function connect(input: string, opts: Options) {
+  const client = editor(input, opts.session);
+  const { index, exe, id, invoke, toast } = client;
   if (!opts.dialog) {
     const plugin = extension();
     const loaded = rpc(exe, "functions", "--session", id).some(
@@ -306,30 +343,8 @@ export async function connect(input: string, opts: Options) {
     }
     try {
       console.log("收到装配请求", click.boardName, click.boardId);
-      const active = invoke((opts.dialog ? "" : acknowledge) + measure, {
-        index,
-        at: click.at,
-      });
-      const before = diskStamp(index);
-      assertCurrent(click, active);
-      const report = probe(index, click.boardId);
-      if (report.boardId !== click.boardId || report.board !== click.boardName)
-        throw Error("磁盘 PCB 标识不匹配，请保存后重试");
-      const copy = join(report.dir, "project", basename(index));
-      if (before !== diskStamp(copy) || before !== diskStamp(index))
-        throw Error("读取期间工程发生变化，请等待保存完成后重试");
-      const saved = JSON.parse(
-        readFileSync(join(report.dir, "geometry.json"), "utf8"),
-      );
-      verifySaved(
-        active,
-        saved.components,
-        readFileSync(join(report.dir, "BOM.csv")),
-      );
-      const path = await generate(report.dir, click.boardId);
-      assertCurrent(click, invoke(activeCode + "return info"));
-      if (before !== diskStamp(index))
-        throw Error("生成时工程已更新，请重新生成");
+
+      const { path, report } = await buildCurrent(client, click, !opts.dialog);
       const elapsed = ((Date.now() - click.at) / 1000).toFixed(1);
       console.log("已生成磁盘版", click.boardName, elapsed + " 秒");
       toast(
