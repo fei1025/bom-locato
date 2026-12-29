@@ -2,7 +2,16 @@
 
 用浏览器查看嘉立创 EDA 交互式 BOM。CLI 版本为 **0.3.0**，Windows 扫码扩展和助手开发版本为 **0.9.0**。支持双向定位、离线分发、局域网共享和装配图导出。[中文演示视频](docs/PCBLink-M2.mp4) · [验收记录](docs/M2验证.md) · [开发计划](docs/开发计划.md)
 
-## 沉浸式焊接（M3 · T11 本地续焊）
+## 手机上手（M3 · T12 验收中）
+
+[观看 58 秒双面板续焊演示](docs/PCBLink-T12.mp4) · [查看验收结果和待测项](docs/acceptance.md)。视频使用 Chrome 触控模拟。
+
+1. 在 EDA 工程树核对 PCB 所属的板，打开并保存目标 PCB。点「PCBLink 扫码 → 生成并扫码焊接（局域网）」。菜单栏较窄时先展开顶部「⌄」。
+2. 在同一可信 Wi-Fi 下扫码，用手机浏览器核对板名和版本，点「开始焊接」。先用独立编号试操作，确认实物板面与屏幕一致。密集板建议横屏，在「本面队列」搜索完整位号。
+3. 点「完成」后确认顶部出现「已保存到本机」。刷新后选择原编号继续。点「复查」可找回跳过或缺料的位号。补料时先点「恢复待装」，再确认完成。
+4. 换手机或端口前，先从「复查」导出进度 JSON。导入时输入原编号，确认预览后再替换。结束时点电脑上的「停止共享」。
+
+### 开发者示例与备份说明
 
 运行 `npm.cmd run demo` 后打开 `site/double-sided.html`，或通过配套的 0.9.0 扩展和助手扫码进入。点「开始焊接」，选定实物板编号和板面，按位号逐件或按组确认。支持翻面确认、撤销、跳过、缺料和复查。**按实物板编号自动保存到当前浏览器。** 点「复查」可导出 JSON 或换板。换设备、IP 或端口前请先备份。[续焊与导入说明](docs/M3-T11验证.md) [试用步骤与验证结果](docs/M3-T10验证.md)
 
@@ -151,7 +160,7 @@ node dist/cli.js serve "D:\BOM\index.html" --lan --asset app.js styles.css image
 node dist/cli.js probe "D:\MyBoard\MyBoard.eprj3" --board PCB1
 ```
 
-索引需要配套的工程目录。单板可省略 `--board`，多板请填板名或 UUID。当前通过 PATH 中的 lceda-pro / easyeda-pro 或 `PCBLINK_EDA` 找客户端。保持客户端已启动并能够接受 CLI 请求。只在可信工程上运行。
+索引需要配套的工程目录。单板可省略 `--board`，多板请填板名或 UUID。当前通过 PATH 中的 lceda-pro / easyeda-pro 或 `PCBLINK_EDA` 找客户端。保持客户端已启动并能够接受 CLI 请求。只在可信工程上运行。支持独立离线会话的客户端会在临时离线会话中打开工程副本，前台模式不变。CLI 续焊记录与原工程路径关联，移动或重命名索引后旧记录不会自动迁移。
 
 每次在当前目录新建 `pcblink-probe-随机串`，包含工程副本、EDA 导出的 `BOM.csv`（UTF-16LE，制表符分列）、`geometry.json`（原始 API 数据）和 `preview.html`（位置验证）。目录由本机保留，不要整体分享。可用 serve 单独分享预览文件。失败的导入也可能留下工程副本。
 
@@ -163,6 +172,9 @@ node dist/cli.js probe "D:\MyBoard\MyBoard.eprj3" --board PCB1
 npm.cmd test
 npm.cmd run verify
 npm.cmd run test:m2
+npm.cmd run test:t12
+# 使用当前客户端在独立会话复测三个公开工程
+node tests/t12-live.mjs
 node tests/offline.mjs
 # 以下两项会短暂在局域网提供仓库内的模拟页面
 $env:PCBLINK_TEST_LAN='1'

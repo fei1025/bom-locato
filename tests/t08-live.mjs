@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { cpSync, readFileSync, mkdtempSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { unzipSync, strFromU8 } from "fflate";
-import { detect, rpc } from "../dist/eda.js";
+import { detect, openLocalCopy, rpc } from "../dist/eda.js";
 import {
   activeCode,
   waitForClick,
@@ -28,14 +28,7 @@ for (const name of ["pcb", "sch", "double-sided.eprj3"])
 const index = join(dir, "double-sided.eprj3");
 const reference = JSON.parse(readFileSync(source + "/reference/geometry.json"));
 const stamp = diskStamp(index);
-const session = rpc(
-  exe,
-  "open",
-  "--path",
-  index,
-  "--headless",
-  "true",
-).sessionId;
+const session = openLocalCopy(exe, index);
 assert.ok(session);
 const invoke = (code) =>
   rpc(

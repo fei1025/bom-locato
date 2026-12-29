@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import {
   cpSync,
@@ -5,6 +6,7 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
+  realpathSync,
   writeFileSync,
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -70,6 +72,20 @@ export function chooseBoard(
   return selected;
 }
 
+// Keep local folder imports independent of the foreground editor's online mode.
+export function openLocalCopy(exe: string, index: string): string {
+  const options = run(exe, ["open", "--help"]);
+  const args = ["open", "--path", index, "--headless", "true"];
+  if (/^\s*--mode\b/m.test(options)) {
+    args.push("--mode", "offline");
+  } else if (rpc(exe, "mode", "query").mode === "ONLINE") {
+    throw Error("当前客户端不支持独立离线会话，请升级客户端后再打开本地工程。");
+  }
+  const session = rpc(exe, ...args).sessionId;
+  if (!session) throw Error("EDA 未返回会话");
+  return session;
+}
+
 // Read canvas data from a disposable copy. Do not mutate the source project.
 export function probe(index: string, board?: string) {
   if (!index.endsWith(".eprj3")) throw Error("请选择工程目录内的 .eprj3 索引");
@@ -95,15 +111,7 @@ export function probe(index: string, board?: string) {
         filter: (p) => !lstatSync(p).isSymbolicLink(),
       });
   }
-  const session = rpc(
-    exe,
-    "open",
-    "--path",
-    join(copy, basename(index)),
-    "--headless",
-    "true",
-  ).sessionId;
-  if (!session) throw Error("EDA 未返回会话");
+  const session = openLocalCopy(exe, join(copy, basename(index)));
   try {
     const invoke = (code: string) =>
       rpc(exe, "invoke", "--session", String(session), "--code", code);
@@ -127,7 +135,7 @@ export function probe(index: string, board?: string) {
       const bom=await eda.pcb_ManufactureData.getBomFile("BOM","csv");
       if(!bom) throw Error("BOM 导出失败");
       return {
-        projectId:(await eda.dmt_Project.getCurrentProjectInfo()).uuid, components:parts.map(p=>({ref:p.getState_Designator(),x:p.getState_X(),y:p.getState_Y(),
+        components:parts.map(p=>({ref:p.getState_Designator(),x:p.getState_X(),y:p.getState_Y(),
           layer:p.getState_Layer(),rotation:p.getState_Rotation(),footprint:p.getState_Footprint(),
           pads:p.getState_Pads(),include:p.getState_AddIntoBom(),
           dnp:/^(yes|true|1|dnp)$/i.test(String(p.getState_OtherProperty?.()?.DNP??"").trim())})),
@@ -138,11 +146,21 @@ export function probe(index: string, board?: string) {
     const { bytes, ...geometry } = data;
     if (!bytes?.length || !geometry.components?.length)
       throw Error("空 BOM 或空 PCB");
+    // Temporary EDA sessions assign fresh project UUIDs to identical copies.
+    // Keep the original index path private and stable across repeated imports.
+    const projectId = createHash("sha256")
+      .update(realpathSync.native(index))
+      .digest("hex");
     writeFileSync(join(dir, "BOM.csv"), Buffer.from(bytes));
     writeFileSync(
       join(dir, "geometry.json"),
       JSON.stringify(
-        { boardId: selected.uuid, boardName: selected.name, ...geometry },
+        {
+          projectId,
+          boardId: selected.uuid,
+          boardName: selected.name,
+          ...geometry,
+        },
         null,
         2,
       ),

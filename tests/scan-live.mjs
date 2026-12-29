@@ -2,7 +2,7 @@ import { gzipSync } from "node:zlib";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { bridge, connect, random, digest } from "../apps/scan/bridge.js";
-import { detect, rpc } from "../dist/eda.js";
+import { detect, openLocalCopy, rpc } from "../dist/eda.js";
 import { diskStamp } from "../dist/connect.js";
 import { resolve, join } from "node:path";
 import {
@@ -41,7 +41,7 @@ for (const name of cases) {
     cpSync(join(root, file), join(dir, file), { recursive: true });
   const copy = join(dir, name + ".eprj3");
   const before = diskStamp(copy);
-  const id = rpc(exe, "open", "--path", copy, "--headless", "true").sessionId;
+  const id = openLocalCopy(exe, copy);
   try {
     const response = rpc(
       exe,
