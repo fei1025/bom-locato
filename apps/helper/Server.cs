@@ -230,7 +230,7 @@ sealed class Server : IDisposable
                 if (challenges.Count >= 128) return null;
                 challenges.Add(challenge, now.AddSeconds(25));
             }
-            return Json(new { challenge = challenge, proof = Mac("pcblink-05:" + nonce + ":" + challenge), version = "0.8.0" });
+            return Json(new { challenge = challenge, proof = Mac("pcblink-05:" + nonce + ":" + challenge), version = "0.9.0" });
         }
         if (req[0] != "POST" || p.Length != 8 || !Nonce.IsMatch(p[4])) return null;
         int port;

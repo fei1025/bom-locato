@@ -160,11 +160,15 @@ async function publish(board, awake = false) {
   if (!ips.includes(ip)) throw Error("请先连接可信局域网，选择网卡后重试");
   paint("", board.title);
   const data = await capture(api, board);
-  const revision = (await digest(JSON.stringify(data))).slice(0, 8);
-  const payload = JSON.stringify({ ...data, revision }).replaceAll(
-    "<",
-    "\\u003c",
-  );
+  const versionHash = await digest(JSON.stringify(data));
+  const revision = versionHash.slice(0, 8);
+  const design = await digest(JSON.stringify([board.project, board.id]));
+  const payload = JSON.stringify({
+    ...data,
+    revision,
+    design,
+    versionHash,
+  }).replaceAll("<", "\\u003c");
   if (new TextEncoder().encode(payload).length > 32 * 1024 * 1024)
     throw Error("装配数据超过 32 MiB");
   if (!same(board, await current(api))) throw Error("板面已切换，未发布");
@@ -234,11 +238,11 @@ document.querySelector("form").onsubmit = (e) => {
 };
 async function tick() {
   if (!busy) {
-    const req = store.getExtensionUserConfig("scan.request.08");
+    const req = store.getExtensionUserConfig("scan.request.09");
     if (req?.at > lastClick && Math.abs(Date.now() - req.at) < 15000) {
       lastClick = req.at;
       await run(async () => {
-        await store.deleteExtensionUserConfig("scan.request.08");
+        await store.deleteExtensionUserConfig("scan.request.09");
         message("");
         if (!req.board && active) paint("请先停止共享再更改配对。");
         else if (!req.board && configured()) {

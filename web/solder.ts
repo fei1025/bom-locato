@@ -321,6 +321,7 @@ export function solder(
     undo,
     change,
     askBatch,
+    faceOf: (r:string)=>byRef.get(r)?.face,
     hasFace: (f: number) => parts.some((p) => p.face === f),
     flipTo,
   });

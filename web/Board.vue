@@ -2,6 +2,8 @@
 import { computed, h, ref, shallowRef, nextTick, onMounted } from "vue";
 import { sheet } from "../src/sheet";
 import { download, pdf } from "./download";
+import { reactive } from "vue";
+import { progress } from "./progress";
 import { solder } from "./solder";
 import { Icon } from "./icons";
 const data = JSON.parse(document.querySelector("#payload")!.textContent!);
@@ -200,12 +202,13 @@ const job = solder(
   },
   () => ({ zoom: zoom.value, x: dx.value, y: dy.value }),
 );
+const store = reactive(progress(job, data.design, data.versionHash));
 let priorMode = mode.value;
 function enter() {
   priorMode = mode.value;
   deselect();
-  if (job.started) job.resume();
-  else job.start();
+  if (job.started && !job.dialog) job.resume();
+  else store.load();
 }
 function leave() {
   job.exit();
@@ -402,7 +405,12 @@ onMounted(() => {
   >
     <header :inert="!!job.dialog" v-if="job.running" class="workHead">
       <button @click="leave" aria-label="退出焊接">退出</button>
-      <b>#{{ job.board }}</b>
+      <button class="saveState" @click="job.dialog = 'review'">
+        #{{ job.board
+        }}<small :class="{ failed: !store.saved }">{{
+          store.saved ? "已保存到本机" : "仅本次有效"
+        }}</small>
+      </button>
       <button
         class="faceSwitch"
         @click="job.flipBoard"
@@ -442,10 +450,7 @@ onMounted(() => {
         <small class="revision">{{ data.revision }}</small>
       </div>
       <div class="actions">
-        <button
-          class="startJob"
-          @click="job.started ? enter() : (job.dialog = 'start')"
-        >
+        <button class="startJob" @click="job.started ? enter() : store.open()">
           {{ job.started ? "继续焊接" : "开始焊接" }}
         </button>
         <button
@@ -985,25 +990,60 @@ onMounted(() => {
         </div>
         <template v-if="job.dialog === 'start'">
           <p>{{ data.name }} / {{ data.title }} · {{ data.revision }}</p>
-          <label>实物板编号<input v-model="job.board" maxlength="20" /></label>
+          <label
+            >实物板编号<input
+              v-model="store.draft"
+              maxlength="20"
+              @input="store.message = ''"
+          /></label>
+          <div class="records">
+            <button
+              v-for="n in store.records"
+              :aria-pressed="store.id === n"
+              @click="
+                store.draft = n;
+                store.message = '';
+              "
+            >
+              #{{ n }}
+            </button>
+            <button
+              @click="
+                store.draft = '';
+                store.message = '';
+              "
+            >
+              新建实物板
+            </button>
+          </div>
+          <p v-if="store.older">其他版本的记录已保留，本版独立计数。</p>
+          <p v-if="store.message" role="alert">{{ store.message }}</p>
+          <p v-if="store.records.includes(store.id)">
+            继续时恢复已保存的板面和位置。
+          </p>
           <div class="workPrimary">
             <button
               v-for="f in [1, 2]"
-              :aria-pressed="job.target.face === f"
-              :disabled="!job.hasFace(f)"
-              @click="job.target.face = f"
+              :aria-pressed="store.face === f"
+              :disabled="!job.hasFace(f) || store.records.includes(store.id)"
+              @click="store.face = f"
             >
               {{ faceName(f) }}{{ f === 2 ? " · 镜像" : "" }}
             </button>
           </div>
-          <p>
-            全板应装 {{ job.total }} 件 · 待核对
-            {{ job.review.length }}
-            件<br />本次进度仅在当前页面有效，刷新后清空。
-          </p>
-          <button class="go" @click="enter" :disabled="!job.board.trim()">
-            进入焊接
+          <p>更换浏览器、地址或端口前请导出备份。</p>
+          <button class="go" @click="enter" :disabled="!store.id">
+            {{ store.records.includes(store.id) ? "继续焊接" : "进入焊接" }}
           </button>
+          <label
+            >导入进度 JSON（先填写相同编号）<input
+              type="file"
+              accept=".json"
+              @change="
+                priorMode = mode;
+                store.restore($event.target);
+              "
+          /></label>
         </template>
         <template v-if="job.dialog === 'batch'">
           <p>{{ faceName(mode) }} · {{ job.row.value }} · {{ job.row.pkg }}</p>
@@ -1057,6 +1097,17 @@ onMounted(() => {
             全板已焊 {{ job.done }} / {{ job.total }} · 待核对
             {{ job.review.length }} · 仅依据人工标记
           </p>
+          <div class="records">
+            <button @click="store.backup">导出进度 JSON</button
+            ><button
+              @click="
+                leave();
+                store.open();
+              "
+            >
+              换板 / 导入
+            </button>
+          </div>
           <div class="workList">
             <button v-for="r in job.attention" :key="r" @click="job.pick(r)">
               <b>{{ r }} · {{ faceName(byRef.get(r).face) }}</b

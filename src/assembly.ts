@@ -41,14 +41,24 @@ export async function generate(
     snapshot.components,
     parseBOM(readFileSync(join(dir, "BOM.csv"))),
   );
-  const revision = createHash("sha256")
+  const design = createHash("sha256")
+    .update(
+      JSON.stringify([
+        snapshot.projectId || scene.name,
+        snapshot.boardId || board,
+      ]),
+    )
+    .digest("hex");
+  const versionHash = createHash("sha256")
     .update(JSON.stringify(data))
-    .digest("hex")
-    .slice(0, 8);
-  const payload = JSON.stringify({ ...data, revision }).replaceAll(
-    "<",
-    "\\u003c",
-  );
+    .digest("hex");
+  const revision = versionHash.slice(0, 8);
+  const payload = JSON.stringify({
+    ...data,
+    revision,
+    design,
+    versionHash,
+  }).replaceAll("<", "\\u003c");
   const asset = (name: string) =>
     readFileSync(new URL(name, import.meta.url), "utf8");
   const app = asset("app.js").replace(/<\/script/gi, "<\\/script");

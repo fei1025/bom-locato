@@ -18,6 +18,7 @@
     "demo": "npm run build && node scripts/site.mjs",
     "scan": "npm run build && node scripts/scan.mjs",
     "test:scan": "npm run scan && node tests/scan-live.mjs && node tests/scan.mjs",
+    "test:t11": "npm run demo && node tests/t11.mjs",
     "test:t10": "npm run demo && node tests/t10.mjs",
     "test:t09": "npm run demo && node tests/t09.mjs",
     "test:t08": "npm run build && npm run extension && node tests/t08-live.mjs",

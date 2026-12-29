@@ -127,7 +127,7 @@ export function probe(index: string, board?: string) {
       const bom=await eda.pcb_ManufactureData.getBomFile("BOM","csv");
       if(!bom) throw Error("BOM 导出失败");
       return {
-        components:parts.map(p=>({ref:p.getState_Designator(),x:p.getState_X(),y:p.getState_Y(),
+        projectId:(await eda.dmt_Project.getCurrentProjectInfo()).uuid, components:parts.map(p=>({ref:p.getState_Designator(),x:p.getState_X(),y:p.getState_Y(),
           layer:p.getState_Layer(),rotation:p.getState_Rotation(),footprint:p.getState_Footprint(),
           pads:p.getState_Pads(),include:p.getState_AddIntoBom(),
           dnp:/^(yes|true|1|dnp)$/i.test(String(p.getState_OtherProperty?.()?.DNP??"").trim())})),

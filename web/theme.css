@@ -1343,3 +1343,27 @@ button,
     display: none;
   }
 }
+.workHead .saveState {
+  display: grid;
+  padding: 0;
+  max-width: 26vw;
+  overflow: hidden;
+  font-size: 12px;
+}
+.saveState small {
+  color: #98efce;
+  white-space: nowrap;
+}
+.saveState .failed {
+  background: #ffdf91;
+  color: #412500;
+}
+.records {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 10px 0;
+}
+.workDialog [role="alert"] {
+  color: #a33612;
+}

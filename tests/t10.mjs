@@ -35,7 +35,7 @@ try {
   async function start(name) {
     if (name) await p.goto(file(name));
     await tap(".startJob");
-    assert.equal(await el(".workDialog input").inputValue(), "001");
+    assert.equal(await p.getByLabel("实物板编号").inputValue(), "001");
     await button("进入焊接");
   }
   async function openQueue(q = "") {

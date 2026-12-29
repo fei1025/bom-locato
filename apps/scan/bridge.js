@@ -1,4 +1,4 @@
-export const version = "0.8.0";
+export const version = "0.9.0";
 const origin = "http://127.0.0.1:49785/v1/";
 const bytes = (s) => new TextEncoder().encode(s);
 export const hex = (b) =>
