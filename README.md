@@ -1,6 +1,14 @@
-# PCBLink
+# PCBLink · 嘉立创 EDA 交互式 BOM 与扫码焊接助手
 
-用浏览器查看嘉立创 EDA 交互式 BOM。CLI 版本为 **0.3.0**，Windows 扫码扩展和助手开发版本为 **0.9.0**。支持双向定位、离线分发、局域网共享和装配图导出。[中文演示视频](docs/PCBLink-M2.mp4) · [验收记录](docs/M2验证.md) · [开发计划](docs/开发计划.md)
+#嘉立创EDA AI生态热身赛
+
+[目标验收表](docs/acceptance.md) · [三个测试案例](#cases) · [扫码安装](#scan) · [58 秒续焊演示（触控模拟）](docs/PCBLink-T12.mp4) · [装配定位演示](docs/PCBLink-M2.mp4)
+
+手工焊接时，选中 10 kΩ 和 R0603，就能在板图上找到这一组电阻。点选板上的元件也能反查 BOM。中途停工时，按实物板编号保存进度，回来后继续处理待装和缺料的元件。
+
+CLI 版本为 **0.3.0**，Windows 扫码扩展与助手开发版为 **0.9.0**。三个离线示例无需 EDA，支持导出 SVG 和 PDF。已验证桌面端生成、二维码解码和触控模拟，实体手机扫码和实际打印待验证。详见 [M2 实测](docs/M2验证.md)和[开发计划](docs/开发计划.md)。
+
+<a id="scan"></a>
 
 ## 手机上手（M3 · T12 验收中）
 
@@ -44,11 +52,15 @@ Windows 上已用嘉立创 EDA 专业版 4.1.140 实测。用 EDA 打开本地�
 
 两种入口均只读磁盘已保存版本，默认打开本机 HTML，不启动共享。详见 [实机截图、复现命令与已知限制](docs/M3-T08验证.md)。
 
-## 先试三个示例
+<a id="cases"></a>
 
-在项目根目录用 Node.js 22.14 或更高版本执行以下命令。首次安装依赖需要联网。
+## 三个可运行的测试案例
+
+准备 Git 和 Node.js 22.14 或更高版本。首次安装依赖需要联网。在 Windows PowerShell 中执行以下命令。已有源码时，在仓库根目录从 `npm.cmd ci` 开始。
 
 ```powershell
+git clone https://github.com/fei1025/bom-locato.git
+cd bom-locato
 npm.cmd ci
 npm.cmd run demo
 Start-Process .\site\index.html
@@ -56,11 +68,13 @@ Start-Process .\site\index.html
 
 示例构建读取仓库内的工程图形和配套的官方 CLI 导出数据，无需 EDA 客户端。可整目录复制 `site`，也可单独发送其中任意一块板的 HTML。三个工程都为装配演示自制，不能用于下单或生产。
 
-| 工程 | 试一试 |
-|---|---|
-| [电源模块板](examples/power-board/README.md) | 搜 R2 只定位电阻。C2 标记为 DNP 不贴装 |
-| [多封装混装板](examples/mixed-board/README.md) | 搜 10k 并选 R0603，结果为 R1 和 R2。搜 DEMO-MX32 定位 U1 |
-| [双面贴装板](examples/double-sided/README.md) | 点 10k 同时高亮两面，再点背面 U2 反查。对照两个不对称孔检查方向 |
+| 案例与工程说明 | 构建后单独打开 | 操作 | 预期结果 |
+|---|---|---|---|
+| A · [电源模块板](examples/power-board/README.md) | `Start-Process .\site\power-board.html` | 搜 R2，再清空并查看 C2 | 只定位电阻 R2，不命中 PWR2。C2 标为 DNP，不计入待装 |
+| B · [多封装混装板](examples/mixed-board/README.md) | `Start-Process .\site\mixed-board.html` | 搜 10k 并选 R0603，再清空条件搜 DEMO-MX32 | 第一次仅显示 R1、R2，不混入 R0402。第二次定位 U1 |
+| C · [双面贴装板](examples/double-sided/README.md) | `Start-Process .\site\double-sided.html` | 选 10k 组，切换板面，再点背面 U2 | 正面 R1、背面 R2 同组选中。点 U2 后定位对应 BOM 行 |
+
+**自动复测**：安装 Chrome 后运行 `npm.cmd run test:m2`，也可先执行 `$env:PCBLINK_BROWSER='msedge'` 使用 Edge。预期三例均输出“通过”，元件数和焊盘数依次为 7/16、9/58、7/41。缺料、撤销和刷新续焊见[场景 D](docs/acceptance.md#scenario-d)。
 
 连接桌面客户端后，运行 `node dist/cli.js open examples/double-sided` 可从工程重新读取。局域网分享单板使用 `node dist/cli.js serve site/double-sided.html --lan --open`。
 
@@ -183,5 +197,3 @@ node tests/panel.mjs
 ```
 
 测试默认使用本机 Chrome，Edge 可设 `$env:PCBLINK_BROWSER='msedge'`。详情参见[首轮实测与技术决策](docs/decisions/001-import-viewer.md)、[开发计划](docs/开发计划.md)。`examples/quick` 是共享兼容性测试用模拟页，另有三组完整工程见上表。
-
-#嘉立创EDA AI生态热身赛
