@@ -27,7 +27,9 @@ sealed class Server : IDisposable
     byte[] page;
     string route, owner;
     DateTime expires;
+    readonly bool onDemand;
     bool closed;
+    public volatile bool Finished;
     static readonly Encoding UTF8 = new UTF8Encoding(false, true);
     static readonly Regex Nonce = new Regex("^[0-9a-f]{32}$");
     public static string Hex(byte[] bytes) { return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant(); }
@@ -48,16 +50,25 @@ sealed class Server : IDisposable
         for (int i = 0; i < a.Length; i++) diff |= a[i] ^ b[i];
         return diff == 0;
     }
-    public Server(string secret, int port)
+    public Server(string secret, int port, bool onDemand = false)
     {
+        this.onDemand = onDemand;
+        expires = DateTime.UtcNow.AddSeconds(30);
         key = UTF8.GetBytes(secret);
         using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("viewer.html")))
             template = r.ReadToEnd();
         control = Start(IPAddress.Loopback, port, true);
-        watchdog = new Timer(_ => { lock (gate) if (lan != null && DateTime.UtcNow >= expires) Stop(); }, null, 1000, 1000);
+        watchdog = new Timer(_ => {
+            lock (gate)
+            {
+                if (DateTime.UtcNow < expires || (lan == null && !onDemand)) return;
+                Stop();
+                if (onDemand) { closed = true; Finished = true; }
+            }
+        }, null, 1000, 1000);
     }
     public int Port { get { return ((IPEndPoint)control.LocalEndpoint).Port; } }
-    public void Stop()
+    void Stop()
     {
         lock (gate)
         {
@@ -104,6 +115,7 @@ sealed class Server : IDisposable
     {
         Task.Run(() =>
         {
+            bool finish = false;
             try
             {
                 using (c) using (var timeout = new Timer(_ => c.Close(), null, 30000, Timeout.Infinite))
@@ -136,7 +148,7 @@ sealed class Server : IDisposable
                         if (admin)
                         {
                             if (req[0] == "OPTIONS") result = new byte[0];
-                            else result = Control(s, req, headers);
+                            else result = Control(s, req, headers, out finish);
                         }
                         else if (req[0] == "GET" || req[0] == "HEAD")
                         {
@@ -155,7 +167,11 @@ sealed class Server : IDisposable
                 }
             }
             catch (Exception) { /* invalid or interrupted request: close this connection only */ }
-            finally { slots.Release(); }
+            finally {
+                slots.Release();
+                // The panel must receive the stop reply before the host exits.
+                if (finish) Finished = true;
+            }
         });
     }
     static byte[] Json(object obj) { return UTF8.GetBytes(new JavaScriptSerializer().Serialize(obj)); }
@@ -197,8 +213,9 @@ sealed class Server : IDisposable
         }
         return null;
     }
-    byte[] Control(Stream stream, string[] req, Dictionary<string, string> headers)
+    byte[] Control(Stream stream, string[] req, Dictionary<string, string> headers, out bool finish)
     {
+        finish = false;
         var p = req[1].Split('/');
         if (p.Length < 4 || p[0] != "" || p[1] != "v1" || !Nonce.IsMatch(p[3])) return null;
         string nonce = p[3], action = p[2];
@@ -207,12 +224,13 @@ sealed class Server : IDisposable
             string challenge = RandomId();
             lock (gate)
             {
+                if (closed) return null;
                 var now = DateTime.UtcNow;
                 foreach (var id in challenges.Where(v => v.Value <= now).Select(v => v.Key).ToArray()) challenges.Remove(id);
                 if (challenges.Count >= 128) return null;
                 challenges.Add(challenge, now.AddSeconds(25));
             }
-            return Json(new { challenge = challenge, proof = Mac("pcblink-05:" + nonce + ":" + challenge), version = "0.5.0" });
+            return Json(new { challenge = challenge, proof = Mac("pcblink-05:" + nonce + ":" + challenge), version = "0.8.0" });
         }
         if (req[0] != "POST" || p.Length != 8 || !Nonce.IsMatch(p[4])) return null;
         int port;
@@ -233,7 +251,17 @@ sealed class Server : IDisposable
         lock (gate)
         {
             if (closed) return null;
-            if (action == "stop" && owner == token) Stop();
+            if (action == "verify" || action == "stop")
+            {
+                // A stale panel cannot stop a newer share. Pairing never returns a link.
+                if (action == "stop" && owner == token) Stop();
+                if (onDemand && owner == null)
+                {
+                    closed = finish = true;
+                    expires = DateTime.UtcNow.AddSeconds(3);
+                }
+                return Json(new { ips = ips, url = "" });
+            }
             else if (action == "publish" || action == "network")
             {
                 if (action == "network" && owner != token) return Json(new { error = "此面板的共享已结束" });
@@ -256,8 +284,8 @@ sealed class Server : IDisposable
                 }
                 page = next; route = nextRoute; owner = token;
             }
-            else if (action != "state" && action != "stop") return null;
-            if (owner == token) expires = DateTime.UtcNow.AddSeconds(75);
+            else if (action != "state") return null;
+            if (owner == token || owner == null) expires = DateTime.UtcNow.AddSeconds(75);
             string link = owner == token ? "http://" + lan.LocalEndpoint + route : "";
             return Json(new { ips = ips, url = link });
         }

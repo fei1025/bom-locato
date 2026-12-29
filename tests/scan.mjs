@@ -3,7 +3,7 @@ import { PNG } from "pngjs";
 import jsQR from "jsqr";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { createServer } from "node:net";
+import { createServer, createConnection } from "node:net";
 import { once } from "node:events";
 import { readFileSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
@@ -67,6 +67,9 @@ try {
   // Emulate only the EDA interface. The viewer, document, bridge, QR and EXE are real.
   await panel.addInitScript(() => {
     const storage = new Map();
+    window.wakes = [];
+    window.files = new Map();
+    window.installs = [];
     window.eda = {
       sys_Storage: {
         getExtensionUserConfig: (k) => storage.get(k),
@@ -77,10 +80,68 @@ try {
         request: (url, method, body) => fetch(url, { method, body }),
       },
       sys_FileSystem: {
-        saveFile: async (f) =>
-          (window.saved = await crypto.subtle
-            .digest("SHA-256", await f.arrayBuffer())
-            .then((b) => Array.from(new Uint8Array(b)))),
+        getEdaPath: async () => "C:\\EDA",
+        existsPathInFileSystem: async (p) => window.files.has(p),
+        saveFileToFileSystem: async (p, data) => {
+          if (window.behavior === "blocked") return false;
+          window.files.set(p, data);
+          return true;
+        },
+        readFileFromFileSystem: async (p) =>
+          window.behavior === "changed" && p.endsWith(".exe")
+            ? new Blob(["changed"])
+            : window.files.get(p),
+        deleteFileInFileSystem: async (p) => window.files.delete(p),
+      },
+      sys_Window: {
+        open: async (path, target) => {
+          if (path === "pcblink-scan://start")
+            return window.wakes.push([path, target]);
+          if (
+            !/^C:\\EDA\\PCBLink-(setup|share|remove)-[a-f0-9]{64}\.exe$/.test(
+              path,
+            )
+          )
+            throw Error("unexpected installer");
+          window.installs.push(path);
+          const n = await window.files.get(path + ".pub").text();
+          window.saved = Array.from(
+            new Uint8Array(
+              await crypto.subtle.digest(
+                "SHA-256",
+                await window.files.get(path).arrayBuffer(),
+              ),
+            ),
+          );
+          let reply = "cancel";
+          if (window.behavior === "remove") reply = "removed";
+          else if (window.behavior !== "cancel") {
+            const algorithm = { name: "RSA-OAEP", hash: "SHA-256" };
+            const pub = await crypto.subtle.importKey(
+              "jwk",
+              {
+                kty: "RSA",
+                e: "AQAB",
+                n: n
+                  .replaceAll("+", "-")
+                  .replaceAll("/", "_")
+                  .replace(/=+$/, ""),
+              },
+              algorithm,
+              false,
+              ["encrypt"],
+            );
+            const data = await crypto.subtle.encrypt(
+              algorithm,
+              pub,
+              new TextEncoder().encode(window.testKey),
+            );
+            reply = btoa(String.fromCharCode(...new Uint8Array(data)));
+          }
+          if (window.behavior === "switch")
+            window.board.boardId = "another-board";
+          window.files.set(path + ".reply", new Blob([reply]));
+        },
       },
       sys_IFrame: { openIFrame: () => true },
       dmt_SelectControl: {
@@ -133,24 +194,90 @@ try {
   });
   await panel.goto(host + "preview");
   await panel.addScriptTag({ content: strFromU8(files["dist/index.js"]) });
-  await panel.locator("#install").click();
-  await panel.waitForFunction(() => !!window.saved);
+  assert.equal(await panel.locator("#secret").count(), 0);
+  for (const [behavior, error] of [
+    ["blocked", "无法写入"],
+    ["changed", "校验失败"],
+    ["cancel", "取消"],
+    ["mismatch", "密钥不匹配"],
+  ]) {
+    await panel.evaluate(
+      ({ behavior, key }) => {
+        window.behavior = behavior;
+        window.testKey = key;
+      },
+      { behavior, key: random() },
+    );
+    await panel.click("#install");
+    await panel.waitForFunction(
+      (t) => document.querySelector("#alert").textContent.includes(t),
+      error,
+    );
+    assert.deepEqual(
+      await panel.evaluate(() => [
+        window.files.size,
+        eda.sys_Storage.getExtensionUserConfig("scan.key"),
+      ]),
+      [0, undefined],
+    );
+    if (behavior === "changed")
+      assert.equal(await panel.evaluate(() => window.installs.length), 0);
+  }
+  await panel.evaluate((k) => {
+    window.testKey = k;
+    window.behavior = "ok";
+  }, key);
+  await panel.evaluate(() => edaEsbuildExportName.setup());
+  await panel.waitForFunction(
+    () => document.querySelector("#status").textContent === "配对成功",
+  );
   assert.deepEqual(
     Buffer.from(await panel.evaluate(() => window.saved)),
     createHash("sha256").update(exe).digest(),
   );
   await panel.screenshot({ path: artifacts + "setup.png" });
-  await panel.fill("#secret", key);
-  await panel.click("#pair");
-  await panel.waitForFunction(
-    () => document.querySelector("#status").textContent === "配对成功",
-  );
-  await panel.reload();
-  await panel.addScriptTag({ content: strFromU8(files["dist/index.js"]) });
-  await panel.evaluate(
-    (k) => eda.sys_Storage.setExtensionUserConfig("scan.key", k),
+  assert.equal(await panel.locator("#qr").isVisible(), false);
+  assert.equal(
+    await panel.evaluate(() =>
+      eda.sys_Storage.getExtensionUserConfig("scan.key"),
+    ),
     key,
   );
+  const count = await panel.evaluate(() => window.installs.length);
+  await panel.evaluate(() => edaEsbuildExportName.setup());
+  await panel.waitForFunction(
+    () =>
+      document.querySelector("#setupTitle").textContent === "本机助手已配对",
+  );
+  assert.equal(await panel.evaluate(() => window.installs.length), count);
+  await panel.evaluate(() => (window.behavior = "remove"));
+  await panel.click("#remove");
+  await panel.waitForFunction(
+    () => document.querySelector("#setupTitle").textContent === "助手已卸载",
+  );
+  assert.equal(
+    await panel.evaluate(() =>
+      eda.sys_Storage.getExtensionUserConfig("scan.key"),
+    ),
+    undefined,
+  );
+  await panel.evaluate(async () => {
+    window.behavior = "switch";
+    window.board = {
+      name: "switch-test",
+      boardId: "before",
+      boardName: "before",
+    };
+    await edaEsbuildExportName.startShare();
+  });
+  await panel.waitForFunction(() =>
+    document.querySelector("#alert").textContent.includes("板面已切换"),
+  );
+  assert.equal(await panel.locator("#qr").isVisible(), false);
+  assert.equal(await panel.evaluate(() => window.files.size), 0);
+  await panel.reload();
+  await panel.addScriptTag({ content: strFromU8(files["dist/index.js"]) });
+  await panel.evaluate((k) => (window.testKey = k), key);
   async function qr() {
     const png = PNG.sync.read(await panel.locator("#code svg").screenshot());
     const url = jsQR(
@@ -161,6 +288,28 @@ try {
     assert.equal(url, await panel.locator("#url").textContent());
     assert.match(new URL(url).pathname, /^\/board\/[a-f0-9]{32}\/$/);
     return url;
+  }
+  async function assertRevoked(old, current) {
+    // A pooled/preconnected TCP socket can survive listener shutdown. Such
+    // requests must not return the previous page. New connections must fail.
+    const before = new URL(old);
+    const sameOrigin = before.origin === new URL(current).origin;
+    const response = await fetch(old).catch(() => null);
+    if (response || sameOrigin) {
+      assert.equal(response?.status, 404, "旧路径必须失效");
+      assert.equal(await response.text(), "");
+    }
+    if (!sameOrigin) {
+      const socket = createConnection({
+        host: before.hostname,
+        port: Number(before.port),
+      });
+      try {
+        await assert.rejects(once(socket, "connect"), { code: "ECONNREFUSED" });
+      } finally {
+        socket.destroy();
+      }
+    }
   }
   let url = "";
   for (const name of ["power-board", "mixed-board", "double-sided"]) {
@@ -189,7 +338,7 @@ try {
     );
     const old = url;
     url = await qr();
-    if (old) await assert.rejects(fetch(old));
+    if (old) await assertRevoked(old, url);
     assert.equal(
       (await fetch(new URL("/v1/hello/" + random(), url))).status,
       404,
@@ -218,6 +367,18 @@ try {
     );
     console.log("二维码、只读分享、元件与焊盘通过", name, payload.revision);
   }
+  assert.deepEqual(
+    await panel.evaluate(() => window.wakes),
+    Array(1).fill(["pcblink-scan://start", "_blank"]),
+  );
+  const installs = await panel.evaluate(() => window.installs);
+  assert.equal(installs.length, 1);
+  assert.match(installs[0], /PCBLink-share-/);
+  assert.equal(await panel.evaluate(() => window.files.size), 0);
+  const stranger = bridge(api, key, random());
+  await stranger("verify");
+  await stranger("stop");
+  assert.equal((await fetch(url)).status, 200, "其他面板不能终止现有共享");
   await panel.screenshot({ path: artifacts + "qr.png" });
   await mobile.fill(".search input", "R2");
   await mobile.locator(".refs button").tap();
@@ -232,7 +393,7 @@ try {
   });
   assert.match(await panel.evaluate(() => window.warning), /保存/);
   assert.equal((await fetch(url)).status, 200);
-  await panel.locator("summary").click();
+  await panel.locator("#address").click();
   const blocker = createServer();
   blocker.listen(0, new URL(url).hostname);
   await once(blocker, "listening");
@@ -255,7 +416,7 @@ try {
   );
   const current = await qr();
   assert.notEqual(url, current);
-  await assert.rejects(fetch(url));
+  await assertRevoked(url, current);
   await panel.click("#stop");
   await panel.locator("#qr").waitFor({ state: "hidden" });
   await assert.rejects(fetch(current));
@@ -264,6 +425,12 @@ try {
   await mobile.locator('button[title^="取消选中"]').tap();
   await mobile.locator('[data-ref="R1"] polygon').first().tap();
   assert.equal(await mobile.locator(".refs .hit").textContent(), "R1");
+  await mobile.locator(".startJob").tap();
+  await mobile.locator(".workDialog .go").tap();
+  await mobile.locator('[data-ref="R1"] polygon').first().tap();
+  await mobile.getByRole("button", { name: "完成 R1", exact: true }).tap();
+  assert.match(await mobile.locator(".workProgress").textContent(), /1 \/ 7/);
+  console.log("停止共享后已载入的局域网页仍可离线焊接，R1 完成后 1/7");
   await panel.evaluate(async () => {
     window.dirty = false;
     await edaEsbuildExportName.startShare();
@@ -296,7 +463,11 @@ try {
   );
 } catch (e) {
   for (const p of browser?.contexts()[0]?.pages() || [])
-    console.error((await p.locator("body").innerText()).slice(0, 320));
+    console.error(
+      (await p.locator("body").innerText())
+        .replace(/https?:\/\/\S+/g, "[link]")
+        .slice(0, 320),
+    );
   throw e;
 } finally {
   child.stdin.end();

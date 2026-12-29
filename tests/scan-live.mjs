@@ -1,7 +1,7 @@
 import { gzipSync } from "node:zlib";
 import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
-import { bridge, random, digest } from "../apps/scan/bridge.js";
+import { bridge, connect, random, digest } from "../apps/scan/bridge.js";
 import { detect, rpc } from "../dist/eda.js";
 import { diskStamp } from "../dist/connect.js";
 import { resolve, join } from "node:path";
@@ -149,7 +149,19 @@ async function testDesktop(id, data, final) {
       return { status: r.value.status, json: () => JSON.parse(r.value.text) };
     };
     const call = bridge({ sys_ClientUrl: { request } }, key, owner);
-    const state = await call();
+    // Headless EDA has no menu click. Exercise Windows activation separately
+    // here and verify the actual menu in a visible editor.
+    if (installed && !previous)
+      execFileSync(
+        "powershell.exe",
+        [
+          "-NoProfile",
+          "-Command",
+          "Start-Process -FilePath 'pcblink-scan://start' -WindowStyle Hidden",
+        ],
+        { windowsHide: true },
+      );
+    const state = await connect(call);
     if (installed) assert.equal(state.url, previous || "");
     const revision = (await digest(JSON.stringify(data))).slice(0, 8);
     const msg = JSON.stringify({ ...data, revision }).replaceAll(

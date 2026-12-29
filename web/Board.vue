@@ -2,6 +2,7 @@
 import { computed, h, ref, shallowRef, nextTick, onMounted } from "vue";
 import { sheet } from "../src/sheet";
 import { download, pdf } from "./download";
+import { solder } from "./solder";
 import { Icon } from "./icons";
 const data = JSON.parse(document.querySelector("#payload")!.textContent!);
 const { parts, groups, sides, bounds, shape, outline, holes, warnings } = data;
@@ -180,12 +181,43 @@ function select(i, refs, fromBoard = false) {
   menu.value = "";
   hover.value = "";
   if (!fromBoard) locate();
-  if (fromBoard && !masked.value)
+  if (!job.running && fromBoard && !masked.value)
     nextTick(() =>
       document.getElementById("row-" + i)?.scrollIntoView({ block: "nearest" }),
     );
 }
+const job = solder(
+  parts,
+  groups,
+  (face, i, refs, focus, saved) => {
+    changeMode(face);
+    select(i, refs, true);
+    if (saved) {
+      zoom.value = saved.zoom;
+      dx.value = saved.x;
+      dy.value = saved.y;
+    } else if (focus) locate();
+  },
+  () => ({ zoom: zoom.value, x: dx.value, y: dy.value }),
+);
+let priorMode = mode.value;
+function enter() {
+  priorMode = mode.value;
+  deselect();
+  if (job.started) job.resume();
+  else job.start();
+}
+function leave() {
+  job.exit();
+  if (document.fullscreenElement) document.exitFullscreen();
+  deselect();
+  changeMode(priorMode);
+}
 function pick(p) {
+  if (job.running) {
+    job.pick(p.ref);
+    return;
+  }
   select(p.group, [p.ref], true);
 }
 function chooseFace(f) {
@@ -250,10 +282,15 @@ function end(e) {
             .filter(Boolean),
         ),
       ];
-    } else deselect();
+    } else if (!job.running) deselect();
   }
 }
 function key(e) {
+  if (job.running || job.dialog) {
+    if (e.key === "Escape") job.dialog = "";
+    if (e.key === "0" && e.target.tagName !== "INPUT") fit();
+    return;
+  }
   if (e.key === "Escape") {
     deselect();
     fit();
@@ -276,7 +313,7 @@ function tooltip(e, p) {
 }
 function expand() {
   if (document.fullscreenElement) document.exitFullscreen();
-  else document.documentElement.requestFullscreen();
+  else document.documentElement.requestFullscreen?.().catch(() => {});
 }
 function save() {
   const doc = "<!doctype html>\n" + initial;
@@ -349,6 +386,7 @@ async function drawFile(kind: string) {
     printing.value = false;
   }
 }
+const canExpand = document.fullscreenEnabled;
 const initial = document.documentElement.outerHTML;
 onMounted(() => {
   window.addEventListener("keydown", key);
@@ -358,10 +396,30 @@ onMounted(() => {
 <template>
   <div
     class="shell"
+    :class="{ soldering: job.running }"
     @pointerdown="!$event.target.closest('.candidates') && (candidates = [])"
     @click="menu = ''"
   >
-    <header class="top">
+    <header :inert="!!job.dialog" v-if="job.running" class="workHead">
+      <button @click="leave" aria-label="退出焊接">退出</button>
+      <b>#{{ job.board }}</b>
+      <button
+        class="faceSwitch"
+        @click="job.flipBoard"
+        :disabled="!job.hasFace(job.other)"
+      >
+        {{ faceName(mode) }}{{ mode === 2 ? " · 镜像" : "" }}
+        <Icon v-if="both" name="layers" />
+      </button>
+      <span class="workProgress" role="status"
+        ><small>已焊</small>{{ job.done }} / {{ job.total }}</span
+      >
+      <button @click="job.dialog = 'review'">复查</button>
+      <i
+        :style="{ width: (job.total ? (100 * job.done) / job.total : 0) + '%' }"
+      ></i>
+    </header>
+    <header :inert="!!job.dialog" v-else class="top">
       <div class="brand">
         <svg width="34" height="34" viewBox="0 0 36 36" fill="none">
           <rect width="36" height="36" rx="10" fill="#125b52" />
@@ -381,8 +439,15 @@ onMounted(() => {
       <div class="crumb">
         <Icon name="board" /><strong>{{ data.name }}</strong
         ><span>/</span>{{ data.title }}
+        <small class="revision">{{ data.revision }}</small>
       </div>
       <div class="actions">
+        <button
+          class="startJob"
+          @click="job.started ? enter() : (job.dialog = 'start')"
+        >
+          {{ job.started ? "继续焊接" : "开始焊接" }}
+        </button>
         <button
           v-if="warnings.length"
           class="warn"
@@ -452,8 +517,8 @@ onMounted(() => {
         </button>
       </div>
     </header>
-    <div class="workspace">
-      <section class="bom">
+    <div class="workspace" :inert="!!job.dialog">
+      <section v-if="!job.running" class="bom">
         <div class="filters">
           <div class="rowTitle">
             <h2>
@@ -554,7 +619,7 @@ onMounted(() => {
         </footer>
       </section>
       <section class="drawing">
-        <nav>
+        <nav v-if="!job.running">
           <div class="seg">
             <button
               v-for="f in [1, 2, 0]"
@@ -589,6 +654,14 @@ onMounted(() => {
           </aside>
         </nav>
         <div class="panel" :class="{ stack: wide }">
+          <div v-if="job.running" class="floatTools">
+            <button @click="fit" aria-label="适应板框">
+              <Icon name="fit" />
+            </button>
+            <button v-if="canExpand" @click="expand" aria-label="全屏开关">
+              <Icon name="expand" />
+            </button>
+          </div>
           <div class="frame" v-for="f in faces" :key="f">
             <label class="badge"
               ><i :class="{ reverse: f === 2 }" />{{ faceName(f)
@@ -631,7 +704,10 @@ onMounted(() => {
                     'component',
                     {
                       selected: selected.includes(p.ref),
-                      matched: filterOn && matching.has(p.ref),
+                      matched: !job.running && filterOn && matching.has(p.ref),
+                      soldered: job.running && job.status.get(p.ref) === 'done',
+                      shortage:
+                        job.running && job.status.get(p.ref) === 'short',
                       hot: hover === p.ref,
                     },
                   ]"
@@ -671,10 +747,23 @@ onMounted(() => {
                   <template v-for="p in facesParts[f - 1]">
                     <text
                       v-if="
+                        (job.running &&
+                          ['short', 'done', 'skip'].includes(
+                            job.status.get(p.ref),
+                          )) ||
                         (layers.tags && (!p.nativeLabel || !layers.silk)) ||
                         selected.includes(p.ref)
                       "
-                      :class="['label', { emph: selected.includes(p.ref) }]"
+                      :class="[
+                        'label',
+                        {
+                          emph: selected.includes(p.ref),
+                          completed:
+                            job.running && job.status.get(p.ref) === 'done',
+                          missing:
+                            job.running && job.status.get(p.ref) === 'short',
+                        },
+                      ]"
                       :transform="
                         'translate(' +
                         p.x +
@@ -690,7 +779,13 @@ onMounted(() => {
                         Math.pow(zoom, 0.58)
                       "
                     >
-                      {{ p.dnp ? p.ref + " DNP" : p.ref }}
+                      {{
+                        job.running
+                          ? { done: "✓ ", short: "! ", skip: "↷ " }[
+                              job.status.get(p.ref)
+                            ] || ""
+                          : ""
+                      }}{{ p.dnp ? p.ref + " DNP" : p.ref }}
                     </text>
                   </template>
                 </g>
@@ -698,7 +793,7 @@ onMounted(() => {
             </svg>
           </div>
         </div>
-        <div class="inspector" v-if="current">
+        <div class="inspector" v-if="!job.running && current">
           <div class="infoIcon"><Icon name="chip" /></div>
           <div class="details">
             <b
@@ -729,7 +824,7 @@ onMounted(() => {
             <Icon name="close" />
           </button>
         </div>
-        <div class="inspector" v-else>
+        <div class="inspector" v-else-if="!job.running">
           <div class="infoIcon"><Icon name="pointer" /></div>
           <div class="details">
             <b>点选元件或物料，查看对应位置</b
@@ -737,6 +832,239 @@ onMounted(() => {
           </div>
           <span class="counter">{{ data.pads.length }} 个焊盘</span>
         </div>
+      </section>
+      <section v-if="job.running" class="workCard">
+        <div class="workNav">
+          <button @click="job.dialog = 'queue'">
+            <Icon name="layers" />本面队列 · {{ job.left }} 件
+          </button>
+          <button v-if="job.query" @click="job.filter('')">清除筛选</button>
+          <button
+            v-if="job.prior"
+            @click="job.choose(job.prior.i, job.prior.pin)"
+          >
+            上一组
+          </button>
+        </div>
+        <div class="workBody" :key="job.target.group">
+          <template v-if="job.row">
+            <div class="partTitle">
+              <strong>{{
+                job.row.value || job.row.model || job.chosen
+              }}</strong><b>{{ job.row.pkg || "封装待核对" }}</b>
+            </div>
+            <p>
+              {{
+                [job.row.model, job.row.code].filter(Boolean).join(" · ") ||
+                "未提供型号"
+              }}
+              · 本面待装 {{ job.pending.length }} ·
+              {{ faceName(job.other) }}同料 {{ job.opposite.length }}
+            </p>
+            <div class="pinStrip">
+              <button
+                v-for="r in job.pending"
+                :key="r"
+                @click="job.pick(r)"
+                :aria-pressed="r === job.pin"
+              >
+                {{ r }}
+              </button>
+              <b v-if="job.pin && job.state !== 'pending'"
+                >{{ job.pin }} · {{ job.labels[job.state] }}</b
+              >
+              <button v-if="job.pin" @click="locate" title="定位">
+                <Icon name="focus" />
+              </button>
+            </div>
+          </template>
+          <template v-else>
+            <strong>{{
+              job.finished
+                ? "全部完成"
+                : !job.total
+                  ? "无待装元件"
+                  : job.query
+                    ? "当前筛选没有待装件"
+                    : "本面队列已结束"
+            }}</strong>
+            <p v-if="job.review.length">
+              另有 {{ job.review.length }} 个位号待核对
+            </p>
+            <p v-else>
+              全板剩余 {{ job.total - job.done }} 件 · 进度仅依据人工标记
+            </p>
+          </template>
+        </div>
+        <div class="workActions">
+          <template v-if="job.chosen && job.state === 'pending'">
+            <div class="workPrimary">
+              <button
+                class="go"
+                :disabled="job.locked"
+                @click="job.change('done')"
+              >
+                完成 {{ job.chosen }}
+              </button>
+              <button
+                v-if="job.pending.length > 1"
+                :disabled="job.locked"
+                @click="job.askBatch"
+              >
+                完成本面本组（{{ job.pending.length }} 件）
+              </button>
+            </div>
+          </template>
+          <div v-else-if="job.chosen" class="workPrimary">
+            <button
+              class="go"
+              :disabled="job.locked"
+              @click="job.change('pending')"
+            >
+              {{ job.state === "review" ? "确认应装" : "恢复待装" }}
+              {{ job.chosen }}
+            </button>
+            <button
+              v-if="job.state === 'review'"
+              :disabled="job.locked"
+              @click="job.change('omit')"
+            >
+              确认不装
+            </button>
+          </div>
+          <button v-else-if="job.query" class="go" @click="job.filter('')">
+            清除筛选并继续
+          </button>
+          <button v-else-if="job.otherCount" class="go" @click="job.flipBoard">
+            翻到{{ faceName(job.other) }} · {{ job.otherCount }} 件
+          </button>
+          <button v-else class="go" @click="job.dialog = 'review'">
+            查看全板复查清单
+          </button>
+          <div class="workSecondary">
+            <button
+              :disabled="job.locked || job.state !== 'pending'"
+              @click="job.change('skip')"
+            >
+              跳过
+            </button>
+            <button
+              :disabled="job.locked || job.state !== 'pending'"
+              @click="job.change('short')"
+            >
+              缺料
+            </button>
+            <button :disabled="!job.history.length" @click="job.undo()">
+              <Icon name="reset" />撤销
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div v-if="job.dialog" class="workShade" @click.self="job.dialog = ''">
+      <section
+        class="workDialog"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="job.dialog"
+      >
+        <div class="dialogTop">
+          <strong>{{
+            {
+              start: "开始焊接",
+              queue: "本面物料队列",
+              review: "全板复查",
+              flip: "确认翻板",
+              undoFlip: "翻板并撤销",
+              batch: "确认整组完成",
+            }[job.dialog]
+          }}</strong>
+          <button aria-label="关闭对话框" @click="job.dialog = ''">
+            <Icon name="close" />
+          </button>
+        </div>
+        <template v-if="job.dialog === 'start'">
+          <p>{{ data.name }} / {{ data.title }} · {{ data.revision }}</p>
+          <label>实物板编号<input v-model="job.board" maxlength="20" /></label>
+          <div class="workPrimary">
+            <button
+              v-for="f in [1, 2]"
+              :aria-pressed="job.target.face === f"
+              :disabled="!job.hasFace(f)"
+              @click="job.target.face = f"
+            >
+              {{ faceName(f) }}{{ f === 2 ? " · 镜像" : "" }}
+            </button>
+          </div>
+          <p>
+            全板应装 {{ job.total }} 件 · 待核对
+            {{ job.review.length }}
+            件<br />本次进度仅在当前页面有效，刷新后清空。
+          </p>
+          <button class="go" @click="enter" :disabled="!job.board.trim()">
+            进入焊接
+          </button>
+        </template>
+        <template v-if="job.dialog === 'batch'">
+          <p>{{ faceName(mode) }} · {{ job.row.value }} · {{ job.row.pkg }}</p>
+          <strong>{{ job.batch.join("、") }}</strong>
+          <button class="go" @click="job.change('done', true)">
+            确认完成 {{ job.batch.length }} 件
+          </button>
+        </template>
+        <template v-if="job.dialog === 'flip' || job.dialog === 'undoFlip'">
+          <p>
+            请将实物板 #{{ job.board }} 翻到{{ job.flip }}。{{
+              job.flipTo.face === 2 ? "背面按镜像显示。" : ""
+            }}{{
+              job.dialog === "undoFlip"
+                ? "确认后撤销上一次操作。"
+                : "本次操作不会改变进度。"
+            }}
+          </p>
+          <button class="go" @click="job.confirmFlip">
+            已翻到{{ job.flip }}
+          </button>
+        </template>
+        <template v-if="job.dialog === 'queue'">
+          <input
+            :value="job.query"
+            placeholder="搜索位号、封装、型号或参数"
+            @input="
+              job.filter($event.target.value);
+              job.dialog = 'queue';
+            "
+          />
+          <div class="workList">
+            <button v-for="g in job.queue" :key="g.i" @click="job.choose(g.i)">
+              <b>{{ groups[g.i].value }} · {{ groups[g.i].pkg }}</b
+              ><span>{{ g.refs.join("、") }}</span>
+            </button>
+            <p v-if="!job.queue.length">没有符合条件的待装件</p>
+          </div>
+          <button
+            v-if="job.query"
+            @click="
+              job.filter('');
+              job.dialog = 'queue';
+            "
+          >
+            清除筛选
+          </button>
+        </template>
+        <template v-if="job.dialog === 'review'">
+          <p>
+            全板已焊 {{ job.done }} / {{ job.total }} · 待核对
+            {{ job.review.length }} · 仅依据人工标记
+          </p>
+          <div class="workList">
+            <button v-for="r in job.attention" :key="r" @click="job.pick(r)">
+              <b>{{ r }} · {{ faceName(byRef.get(r).face) }}</b
+              ><span>{{ job.labels[job.status.get(r)] }}</span>
+            </button>
+            <p v-if="!job.attention.length">没有待复查项</p>
+          </div>
+        </template>
       </section>
     </div>
     <div class="candidates" v-if="candidates.length > 1">

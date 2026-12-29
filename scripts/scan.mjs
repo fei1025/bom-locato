@@ -33,6 +33,7 @@ execFileSync(
     "/r:System.Security.dll",
     resolve("apps/helper/Server.cs"),
     resolve("apps/helper/Program.cs"),
+    resolve("apps/helper/Enrollment.cs"),
   ],
   { stdio: "inherit", windowsHide: true },
 );
@@ -50,10 +51,14 @@ const markup = base
     "<footer>",
     "</div><footer>共享期间请保持面板打开，失去连接 75 秒后自动停止。<br>",
   )
-  .replace("保持电脑和助手运行。", "")
+  .replace("保持电脑和助手运行。", "停止共享后助手自动退出。")
   .replace(
     "</style>",
-    "body{padding:8px 0}main{width:97vw}#setup{padding-top:20px} #setup p{font-size:14px} </style>",
+    `body{padding:8px 0}main{width:97vw}#setup{padding:14px 0} #setup p{font-size:14px;margin:8px 0 12px}
+    #setup h1{font-size:23px;margin:6px 0}.pairStep{border-top:1px solid #dae5e3;padding:14px 0 4px}
+    #setup .pairStep{color:#526e66}#setup #remove{color:#933f2c;background:white;border:1px solid #e4ccc4}
+    #setup #manage{display:flex;gap:12px;align-items:center;margin-top:14px}
+    #waking{padding:40px 0;text-align:center;color:#075846} </style>`,
   );
 const common = {
   platform: "browser",

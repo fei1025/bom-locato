@@ -6,10 +6,13 @@ async function open(publish) {
     const request = { board, at: Date.now() };
     // The panel is a separate extension context. It consumes each click once.
     if (
-      !(await eda.sys_Storage.setExtensionUserConfig("scan.request", request))
+      !(await eda.sys_Storage.setExtensionUserConfig(
+        "scan.request.08",
+        request,
+      ))
     )
       throw Error("无法记录当前板，请重试");
-    const id = "pcblink-scan-05";
+    const id = "pcblink-scan-08";
     if (
       !(await eda.sys_IFrame.openIFrame("/iframe/scan.html", 780, 640, id, {
         title: "PCBLink · 扫码焊接",

@@ -934,3 +934,412 @@ button,
     top: 37px;
   }
 }
+/* Soldering workspace */
+.startJob,
+.workHead,
+.workCard,
+.workDialog {
+  --green: #08684f;
+  --muted: #546b74;
+}
+.startJob {
+  background: #e3f5ee;
+  color: var(--green);
+  font-weight: 650;
+  padding: 0 14px;
+  height: 38px;
+}
+.revision {
+  font:
+    12px Consolas,
+    monospace;
+  color: #58716d;
+}
+.soldering {
+  background: #0e1e29;
+}
+.soldering .workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(320px, 32%, 440px);
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.soldering .drawing {
+  height: auto;
+  border: 0;
+  box-shadow: none;
+  border-radius: 0;
+}
+.soldering .panel {
+  min-height: 0;
+}
+.soldering button,
+.workDialog button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.soldering button:disabled,
+.workDialog button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.workHead {
+  display: flex;
+  align-items: center;
+  position: relative;
+  padding: 4px 16px 7px;
+  gap: 10px;
+  color: white;
+  background: #102e34;
+}
+.workHead .faceSwitch:disabled {
+  opacity: 1;
+}
+.workHead b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workHead button:hover,
+.floatTools button:hover {
+  color: #afffde;
+}
+.workHead i {
+  height: 3px;
+  background: #66edb5;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  transition: width 0.2s;
+}
+.workHead .faceSwitch {
+  background: #23484d;
+  color: #eafff5;
+}
+.workProgress {
+  margin-left: auto;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #85f1c6;
+  font-variant-numeric: tabular-nums;
+}
+.floatTools {
+  position: absolute;
+  z-index: 2;
+  right: 12px;
+  top: 12px;
+  display: flex;
+  gap: 4px;
+}
+.floatTools button {
+  background: #223846e8;
+  color: white;
+  border: 1px solid #ffffff26;
+}
+.soldering .badge {
+  left: 12px;
+  top: 12px;
+  font-size: 12px;
+  padding: 5px 8px;
+}
+.soldering .component.soldered:not(.selected) polygon {
+  fill: #071920b8;
+  stroke: #66d9b055;
+  stroke-width: 1.5;
+}
+.soldering .component.shortage:not(.selected) polygon {
+  fill: #fb764e66;
+  stroke: #ff8a69;
+  stroke-width: 2;
+}
+.workCard,
+.workDialog {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  background: #fff;
+  padding: 14px 18px;
+  gap: 12px;
+}
+.workCard {
+  padding-bottom: max(12px, env(safe-area-inset-bottom));
+}
+.workCard button,
+.workDialog button {
+  background: #eef4f3;
+  color: #185a4d;
+}
+.workCard button[aria-pressed="true"],
+.workDialog button[aria-pressed="true"] {
+  background: #d2f4e7;
+  box-shadow: inset 0 0 0 2px #158264;
+}
+.workNav,
+.workPrimary,
+.workSecondary,
+.pinStrip,
+.partTitle,
+.dialogTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workNav,
+.dialogTop,
+.partTitle {
+  justify-content: space-between;
+}
+.workNav button {
+  background: transparent;
+  font-size: 13px;
+  padding: 0 4px;
+}
+.workBody {
+  overflow: auto;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.partTitle {
+  flex-wrap: wrap;
+}
+.workBody strong {
+  font-size: 24px;
+  line-height: 1.2;
+}
+.partTitle b {
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #eff3f5;
+  color: #49616d;
+  font-size: 13px;
+}
+.workBody p,
+.workDialog p {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.pinStrip {
+  flex-wrap: wrap;
+}
+.pinStrip button {
+  font:
+    600 16px Consolas,
+    monospace;
+}
+.workActions {
+  display: grid;
+  gap: 8px;
+}
+.workPrimary button,
+.workSecondary button {
+  flex: 1;
+}
+.workCard .go,
+.workDialog .go {
+  background: var(--green);
+  color: #fff;
+  font-size: 16px;
+  min-height: 50px;
+}
+.workCard .workPrimary button:not(.go) {
+  min-height: 50px;
+  font-size: 13px;
+}
+.workShade {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: #04151ec2;
+  padding: 12px;
+}
+.workDialog {
+  width: min(100%, 440px);
+  max-height: 94dvh;
+  padding: 18px 20px 22px;
+  border-radius: 18px;
+  overflow: auto;
+}
+.workDialog strong {
+  font-size: 19px;
+  overflow-wrap: anywhere;
+}
+.workDialog input {
+  width: 100%;
+  border: 1px solid #bed2cb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  min-height: 44px;
+  font-size: 16px;
+}
+.workDialog label input {
+  margin-top: 4px;
+}
+.workList {
+  overflow: auto;
+  min-height: 50px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.workList button {
+  justify-content: space-between;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  flex: none;
+  padding: 10px;
+  text-align: left;
+}
+.workList span {
+  font-size: 13px;
+}
+@media (max-width: 1000px) {
+  .top {
+    gap: 9px;
+    padding-inline: 10px;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .startJob {
+    padding: 0 9px;
+    font-size: 13px;
+  }
+  .crumb {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 760px) {
+  .top .brand {
+    font-size: 0;
+    gap: 0;
+  }
+  .top .brand svg {
+    width: 28px;
+  }
+  .crumb {
+    display: grid;
+    grid-template-columns: minmax(20px, auto) auto;
+    gap: 0 4px;
+    white-space: nowrap;
+  }
+  .crumb span {
+    display: none;
+  }
+  .crumb strong {
+    max-width: 100%;
+  }
+  .revision {
+    grid-column: 1/-1;
+    font-size: 11px;
+  }
+  .actions .startJob {
+    height: 40px;
+  }
+}
+@media (orientation: portrait), (max-width: 620px) and (min-height: 541px) {
+  .soldering .workspace {
+    grid-template-columns: 1fr;
+    grid-template-rows: minmax(0, 1fr) clamp(282px, 36dvh, 315px);
+  }
+  .workCard {
+    padding: 4px 14px max(10px, env(safe-area-inset-bottom));
+    gap: 5px;
+  }
+  .workBody p {
+    margin: 4px 0 7px;
+  }
+  .workBody strong {
+    font-size: 21px;
+  }
+  .workHead {
+    padding: 3px 8px 6px;
+    gap: 4px;
+  }
+  .workHead button {
+    padding-inline: 7px;
+  }
+  .workNav {
+    gap: 4px;
+  }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .soldering .workspace {
+    grid-template-columns: minmax(0, 1fr) clamp(285px, 46vw, 355px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .workHead {
+    padding-block: 0 3px;
+  }
+  .workCard {
+    padding: 2px 12px 8px;
+    gap: 4px;
+  }
+  .workBody p {
+    margin: 4px 0;
+  }
+  .workBody strong {
+    font-size: 20px;
+  }
+  .workDialog {
+    gap: 6px;
+    padding: 10px 16px;
+  }
+  .workDialog p {
+    margin: 0;
+  }
+}
+@media (max-width: 360px) {
+  .workNav button {
+    font-size: 12px;
+  }
+  .workCard {
+    padding-inline: 9px;
+  }
+  .top .brand {
+    display: none;
+  }
+  .workPrimary button {
+    padding: 0 6px;
+  }
+}
+.workCard
+  .pinStrip
+  button:first-child:not([aria-pressed="true"]):not(
+    :has(~ [aria-pressed="true"])
+  ) {
+  border: 1px solid #72bcac;
+}
+.soldering .label.completed {
+  fill: #94efd1;
+}
+.soldering .label.missing {
+  fill: #ffc5b0;
+}
+.workCard .workPrimary button {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.workProgress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.workProgress small {
+  font-weight: 500;
+  color: #c0dad7;
+}
+@media (max-width: 360px) {
+  .workProgress small {
+    display: none;
+  }
+}
